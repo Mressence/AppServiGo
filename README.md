@@ -294,3 +294,13 @@ Instala las dependencias y aplica las migraciones con `pip install -r requiremen
 ### Módulos adicionales del proyecto final
 
 La aplicación `fieldservice` agrega registro histórico de equipos, checklists técnicos configurables por servicio, garantías y reclamos, y un centro de ayuda con artículos y votos únicos. Las operaciones se controlan en vistas y modelos; las nuevas tablas se crean mediante migraciones Django (no editar SQLite manualmente). Para usar las herramientas administrativas, inicia sesión con un usuario que tenga rol Administrador/Desarrollador o sea superusuario. Los checklists se crean en **Modulos → Configurar listas técnicas**; los artículos en **Modulos → Administrar artículos**.
+
+### Conectar PayPal Sandbox
+
+1. Copia `.env.example` con el nombre `.env` en la raíz del proyecto.
+2. Entra en [PayPal Developer - Sandbox Apps](https://developer.paypal.com/dashboard/applications/sandbox), crea/abre una app y copia su Client ID y Secret Sandbox.
+3. Pega ambos valores en `PAYPAL_CLIENT_ID` y `PAYPAL_CLIENT_SECRET` dentro de `.env`. Mantén `PAYPAL_MODE=sandbox`.
+4. Ejecuta `python manage.py migrate` y reinicia `python manage.py runserver`.
+5. Crea/usa una cuenta de comprador Sandbox en PayPal Developer para aprobar los pagos. PayPal redirige de vuelta a ServiGo y la aplicación captura la orden mediante Orders API v2.
+
+No uses credenciales Live en esta configuración de pruebas ni subas `.env` a GitHub.

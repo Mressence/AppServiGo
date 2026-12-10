@@ -62,6 +62,8 @@ class Payment(models.Model):
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
     reference = models.CharField(max_length=40, unique=True)
     plan_choice = models.CharField(max_length=12, blank=True, choices=Subscription.Plan.choices, default="")
+    paypal_order_id = models.CharField(max_length=80, blank=True, default="")
+    paypal_capture_id = models.CharField(max_length=100, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
     paid_at = models.DateTimeField(null=True, blank=True)
 

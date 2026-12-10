@@ -99,3 +99,12 @@ Se incorpora la app `fieldservice` con cuatro módulos conectados a la base de d
 Rutas principales: `/modulos/equipos/`, `/modulos/solicitud/<id>/checklist/`, `/modulos/reclamos/` y `/modulos/ayuda/`.
 
 Migración nueva: `fieldservice.0001_initial`. Ejecutar `python manage.py migrate` después de actualizar el código.
+
+
+## Integración PayPal Sandbox (Orders API v2)
+
+PayPal ahora usa el flujo oficial de órdenes: ServiGo solicita un token OAuth2 al servidor Sandbox, crea una orden CAPTURE, redirige al comprador al enlace `approve` de PayPal y captura la orden al regresar. La suscripción Premium y el pago de servicios usan el mismo flujo. La aplicación no recibe ni almacena contraseñas o tarjetas.
+
+Configuración local: copia `.env.example` como `.env` y configura `PAYPAL_MODE=sandbox`, `PAYPAL_CLIENT_ID` y `PAYPAL_CLIENT_SECRET` con los valores de una app Sandbox de PayPal Developer. Crea una cuenta de comprador Sandbox en el panel de PayPal para aprobar las pruebas. Luego ejecuta `python manage.py migrate` y reinicia Django. No subas `.env` a GitHub. Para callbacks desde un entorno remoto, la URL pública debe ser accesible desde el navegador del comprador.
+
+Si no hay credenciales, ServiGo muestra una pantalla de configuración y no simula una aprobación.
