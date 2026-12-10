@@ -3,15 +3,6 @@ import os
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# Load simple KEY=VALUE entries from a local .env file without an extra dependency.
-_env_file = BASE_DIR / ".env"
-if _env_file.exists():
-    for _line in _env_file.read_text(encoding="utf-8").splitlines():
-        _line = _line.strip()
-        if _line and not _line.startswith("#") and "=" in _line:
-            _key, _value = _line.split("=", 1)
-            os.environ.setdefault(_key.strip(), _value.strip().strip('"').strip("'"))
-
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "django-insecure-servigo-development-key-only-for-local-demo")
 DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
 ALLOWED_HOSTS = [host.strip() for host in os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if host.strip()]
@@ -89,10 +80,6 @@ MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
-PAYPAL_MODE = os.environ.get("PAYPAL_MODE", "sandbox").lower()
-PAYPAL_CLIENT_ID = os.environ.get("PAYPAL_CLIENT_ID", "")
-PAYPAL_CLIENT_SECRET = os.environ.get("PAYPAL_CLIENT_SECRET", "")
-
 AUTH_USER_MODEL = "accounts.User"
 
 LOGIN_URL = "accounts:login"

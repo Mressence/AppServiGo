@@ -4,12 +4,12 @@
     <div class="flex items-center gap-2">
       {% if user.is_authenticated %}
       <div class="sg-nav-groups">
-        <details class="sg-nav-dropdown"><summary class="sg-nav-trigger"><span>Explorar</span><span aria-hidden="true"></span></summary><div class="sg-nav-menu">
+        <details class="sg-nav-dropdown"><summary class="sg-nav-trigger"><span>Explorar</span><span aria-hidden="true">⌄</span></summary><div class="sg-nav-menu">
           <a href="{% url 'catalog:catalog' %}"><span>🧰</span><span><b>Servicios</b><small>Encuentra profesionales</small></span></a>
           <a href="{% url 'community:list' %}"><span>💬</span><span><b>Comunidad</b><small>Ideas y experiencias</small></span></a>
           <a href="{% url 'stage4:map' %}"><span>📍</span><span><b>Mapa de técnicos</b><small>Explora por ubicación</small></span></a>
         </div></details>
-        <details class="sg-nav-dropdown"><summary class="sg-nav-trigger"><span>Mi ServiGo</span><span aria-hidden="true"></span></summary><div class="sg-nav-menu">
+        <details class="sg-nav-dropdown"><summary class="sg-nav-trigger"><span>Mi ServiGo</span><span aria-hidden="true">⌄</span></summary><div class="sg-nav-menu">
           {% if user.role == 'TECNICO' %}<a href="{% url 'service_requests:list' %}"><span>🛠️</span><span><b>Mis trabajos</b><small>Solicitudes asignadas</small></span></a><a href="{% url 'technicians:calendar' %}"><span>📅</span><span><b>Calendario</b><small>Agenda y disponibilidad</small></span></a><a href="{% url 'technicians:availability' %}"><span>⏰</span><span><b>Horarios</b><small>Gestiona tu tiempo</small></span></a>
           {% else %}<a href="{% url 'service_requests:list' %}"><span>📋</span><span><b>Mis solicitudes</b><small>Seguimiento de servicios</small></span></a><a href="{% url 'service_requests:appointment_list' %}"><span>📆</span><span><b>Mis citas</b><small>Fechas y horarios</small></span></a>{% endif %}
           <a href="{% url 'notifications:list' %}"><span>🔔</span><span><b>Notificaciones</b><small>Mensajes y novedades {% if user.unread_notifications_count %}({{ user.unread_notifications_count }}){% endif %}</small></span></a>
@@ -19,7 +19,7 @@
           <a href="{% url 'fieldservice:my_claims' %}"><span>🛡️</span><span><b>Garantías y reclamos</b><small>Seguimiento de garantías</small></span></a>
           {% if user.is_staff or user.is_superuser or user.role == 'ADMINISTRADOR' or user.role == 'DESARROLLADOR' %}<a href="{% url 'fieldservice:checklist_admin' %}"><span>☑️</span><span><b>Configurar listas técnicas</b><small>Tareas por servicio</small></span></a><a href="{% url 'fieldservice:article_admin' %}"><span>📝</span><span><b>Administrar artículos</b><small>Publicar centro de ayuda</small></span></a>{% endif %}
         </div></details>
-        <details class="sg-nav-dropdown"><summary class="sg-nav-trigger"><span>Cuenta</span><span aria-hidden="true"></span></summary><div class="sg-nav-menu sg-menu-right">
+        <details class="sg-nav-dropdown"><summary class="sg-nav-trigger"><span>Cuenta</span><span aria-hidden="true">⌄</span></summary><div class="sg-nav-menu sg-menu-right">
           <a href="{% url 'accounts:profile' %}"><span>👤</span><span><b>Mi perfil</b><small>Datos de tu cuenta</small></span></a><a href="{% url 'stage4:preferences' %}"><span>⚙️</span><span><b>Preferencias</b><small>Personaliza ServiGo</small></span></a><a href="{% url 'stage4:premium' %}"><span>👑</span><span><b>Premium</b><small>Mejora tu experiencia</small></span></a>
           {% if user.is_staff or user.is_superuser or user.role == 'ADMINISTRADOR' or user.role == 'DESARROLLADOR' %}<a href="{% url 'stage4:dashboard' %}"><span>📊</span><span><b>Panel de gestión</b><small>Administración interna</small></span></a>{% endif %}
           {% if user.is_staff or user.is_superuser %}<a href="{% url 'admin:index' %}"><span>🛡️</span><span><b>Administración Django</b><small>Gestión avanzada</small></span></a>{% endif %}

@@ -3,9 +3,6 @@ from datetime import timedelta
 from decimal import Decimal
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.conf import settings
-from django.urls import reverse
-from django.views.decorators.http import require_GET
 from django.core.exceptions import PermissionDenied
 from django.db.models import Count, Avg, Subquery, OuterRef, Q
 from django.db import transaction
@@ -16,7 +13,6 @@ from technicians.models import TechnicianProfile
 from service_requests.models import ServiceRequest, Quotation, TechnicianReview
 from notifications.services import notify
 from .models import (UserPreferences, Subscription, Payment, ChatMessage, SupportTicket, SupportMessage, FAQ)
-from .paypal import create_order, capture_order, PayPalError
 
 def staff_or_admin(user):
     return user.is_superuser or user.is_staff or user.role in (User.Role.ADMINISTRADOR, User.Role.DESARROLLADOR)
@@ -96,35 +92,16 @@ def payment(request, request_id):
 @login_required
 def checkout(request,payment_id):
     pay=get_object_or_404(Payment.objects.select_related("service_request","subscription"),pk=payment_id,user=request.user)
-    if pay.status != Payment.Status.PENDING:
-        return redirect("stage4:payment_result",payment_id=pay.pk)
-    if pay.method == Payment.Method.PAYPAL:
-        # PayPal is handled by its official Orders API; credentials are never collected by ServiGo.
-        if not getattr(settings, "PAYPAL_CLIENT_ID", "") or not getattr(settings, "PAYPAL_CLIENT_SECRET", ""):
-            return render(request,"stage4/paypal_setup.html",{"payment":pay},status=503)
-        try:
-            if not pay.paypal_order_id:
-                return_url=request.build_absolute_uri(reverse("stage4:paypal_return",kwargs={"payment_id":pay.pk}))
-                cancel_url=request.build_absolute_uri(reverse("stage4:paypal_cancel",kwargs={"payment_id":pay.pk}))
-                order_id, approval_url=create_order(pay,return_url,cancel_url)
-                pay.paypal_order_id=order_id
-                pay.save(update_fields=["paypal_order_id"])
-            else:
-                # Create a fresh order if a previous approval session was interrupted.
-                order_id, approval_url=create_order(pay,
-                    request.build_absolute_uri(reverse("stage4:paypal_return",kwargs={"payment_id":pay.pk})),
-                    request.build_absolute_uri(reverse("stage4:paypal_cancel",kwargs={"payment_id":pay.pk})))
-                pay.paypal_order_id=order_id
-                pay.save(update_fields=["paypal_order_id"])
-            return redirect(approval_url)
-        except PayPalError as exc:
-            messages.error(request,str(exc))
-            return redirect("stage4:payment_result",payment_id=pay.pk)
+    if pay.status != Payment.Status.PENDING: return redirect("stage4:payment_result",payment_id=pay.pk)
     if request.method=="POST":
+        # Demo checkout never stores passwords, card numbers, security codes, or real payment credentials.
         email=request.POST.get("demo_email","").strip()[:254]
         display_name=request.POST.get("display_name","").strip()[:100]
-        if pay.method==Payment.Method.CARD and not display_name:
-            messages.error(request,"Indica un nombre ficticio para continuar.")
+        if pay.method==Payment.Method.PAYPAL and (not email or "@" not in email):
+            messages.error(request,"Para la simulación de PayPal introduce un correo de prueba válido.")
+            return redirect("stage4:checkout",payment_id=pay.pk)
+        if pay.method in (Payment.Method.CARD, Payment.Method.YAPPY) and not display_name:
+            messages.error(request,"Indica los datos ficticios solicitados para continuar con el método demo.")
             return redirect("stage4:checkout",payment_id=pay.pk)
         with transaction.atomic():
             pay.status=Payment.Status.APPROVED; pay.paid_at=timezone.now(); pay.save(update_fields=["status","paid_at"])
@@ -139,48 +116,8 @@ def checkout(request,payment_id):
                 notify(request.user,"Pago simulado aprobado",f"Pago demo por B/. {pay.amount} aprobado. Ref. {pay.reference}.","BILLING",f"/solicitudes/{pay.service_request_id}/")
                 messages.success(request,f"Pago de demostración aprobado. Ref. {pay.reference}. No se realizó un cobro real.")
                 return redirect("service_requests:detail",pk=pay.service_request_id)
-    return render(request,"stage4/checkout.html",{"payment":pay,"is_paypal":False,"is_card":pay.method==Payment.Method.CARD})
-
-@login_required
-@require_GET
-def paypal_return(request,payment_id):
-    pay=get_object_or_404(Payment,pk=payment_id,user=request.user,method=Payment.Method.PAYPAL,status=Payment.Status.PENDING)
-    order_id=request.GET.get("token","")
-    if not order_id or order_id != pay.paypal_order_id:
-        messages.error(request,"No se pudo validar la orden devuelta por PayPal.")
         return redirect("stage4:payment_result",payment_id=pay.pk)
-    try:
-        status,capture_id,amount=capture_order(order_id)
-        if status != "COMPLETED" or not capture_id or Decimal(str(amount)) != pay.amount:
-            raise PayPalError("PayPal no confirmó el importe esperado. El pago permanece pendiente.")
-        with transaction.atomic():
-            pay.status=Payment.Status.APPROVED
-            pay.paid_at=timezone.now()
-            pay.paypal_capture_id=capture_id
-            pay.save(update_fields=["status","paid_at","paypal_capture_id"])
-            if pay.plan_choice:
-                Subscription.objects.filter(user=request.user,status="ACTIVE").update(status="CANCELLED")
-                sub=Subscription.objects.create(user=request.user,plan=pay.plan_choice,price=pay.amount,expires_at=timezone.now()+timedelta(days=30))
-                pay.subscription=sub
-                pay.save(update_fields=["subscription"])
-                notify(request.user,"Suscripción Premium activada",f"PayPal confirmó tu suscripción. Referencia {pay.reference}.","BILLING","/etapa4/premium/")
-                messages.success(request,"PayPal confirmó el pago. Tu suscripción está activa por 30 días.")
-                return redirect("stage4:premium")
-            if pay.service_request_id:
-                notify(request.user,"Pago confirmado por PayPal",f"Pago confirmado. Referencia {pay.reference}.","BILLING",f"/solicitudes/{pay.service_request_id}/")
-                messages.success(request,"PayPal confirmó el pago de tu servicio.")
-                return redirect("service_requests:detail",pk=pay.service_request_id)
-    except PayPalError as exc:
-        messages.error(request,str(exc))
-    return redirect("stage4:payment_result",payment_id=pay.pk)
-
-@login_required
-@require_GET
-def paypal_cancel(request,payment_id):
-    pay=get_object_or_404(Payment,pk=payment_id,user=request.user,method=Payment.Method.PAYPAL)
-    if pay.status == Payment.Status.PENDING:
-        messages.info(request,"Cancelaste la autorización en PayPal. No se realizó ningún cobro.")
-    return redirect("stage4:payment_result",payment_id=pay.pk)
+    return render(request,"stage4/checkout.html",{"payment":pay,"is_paypal":pay.method==Payment.Method.PAYPAL,"is_card":pay.method==Payment.Method.CARD})
 
 @login_required
 def payment_result(request,payment_id):
