@@ -1,0 +1,20 @@
+CORRECCION DE DESARROLLO HTTP/HTTPS - APPSERVIGO
+
+1) Cierra las ventanas de servidores Django que tengas abiertas con CTRL+C.
+2) Instala dependencias una sola vez desde esta carpeta:
+   python -m pip install -r requirements.txt
+3) Haz doble clic en INICIAR_SERVIGO_HTTP_HTTPS.bat.
+4) El iniciador levanta ambos protocolos:
+   HTTPS: https://127.0.0.1:8000/
+   HTTP : http://127.0.0.1:8001/
+
+Se utiliza HTTPS en el puerto 8000 porque el navegador está intentando negociar TLS
+con ese puerto. El servidor HTTP se mueve al 8001. No ejecutes simultáneamente
+"python manage.py runserver" en el puerto 8000 porque ocuparía el puerto HTTPS.
+
+La primera vez, el navegador puede advertir que el certificado local es autofirmado.
+Es normal en desarrollo. Esta configuración NO es para producción.
+
+El archivo .env de este paquete deja DJANGO_DEBUG=1 para desarrollo local. Conserva
+PAYPAL_MODE y las credenciales existentes en tu archivo local; no compartas el Secret.
+No se eliminan ni recrean la base de datos, migraciones ni archivos media.

@@ -140,7 +140,7 @@ def request_detail(request, pk):
     quotations = service_request.quotations.all()
     from fieldservice.models import CustomerEquipment
     available_equipment = CustomerEquipment.objects.filter(owner=request.user, active=True) if is_owner else CustomerEquipment.objects.none()
-    linked_equipment = service_request.equipment_links.select_related('equipment') if (is_owner or is_assigned or is_admin) else []
+    linked_equipment = service_request.equipment_links.select_related('equipment') if (is_owner or is_assigned) else []
     if request.method == "POST":
         action = request.POST.get("action")
         try:

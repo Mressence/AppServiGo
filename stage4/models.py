@@ -61,11 +61,9 @@ class Payment(models.Model):
     method = models.CharField(max_length=10, choices=Method.choices)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
     reference = models.CharField(max_length=40, unique=True)
-    # Identificadores devueltos por PayPal Orders API (Sandbox/Live).
-    # Se guardan en la misma fila del pago para poder recuperar y capturar la orden.
-    paypal_order_id = models.CharField(max_length=64, blank=True, default="", db_index=True)
-    paypal_capture_id = models.CharField(max_length=64, blank=True, default="")
     plan_choice = models.CharField(max_length=12, blank=True, choices=Subscription.Plan.choices, default="")
+    paypal_order_id = models.CharField(max_length=80, blank=True, default="", db_index=True)
+    paypal_capture_id = models.CharField(max_length=100, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
     paid_at = models.DateTimeField(null=True, blank=True)
 

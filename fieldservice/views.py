@@ -148,11 +148,14 @@ def checklist_admin(request):
         service=get_object_or_404(ServiceType,pk=request.POST.get('service_type'),active=True)
         name=request.POST.get('name','').strip()
         titles=[x.strip() for x in request.POST.get('tasks','').splitlines() if x.strip()]
-        if not name or not titles: messages.error(request,'Indica nombre y al menos una tarea.')
+        optional_titles=[x.strip() for x in request.POST.get('optional_tasks','').splitlines() if x.strip()]
+        if not name or not (titles or optional_titles): messages.error(request,'Indica nombre y al menos una tarea.')
         else:
             template=ChecklistTemplate.objects.create(service_type=service,name=name,created_by=request.user)
             from .models import ChecklistTemplateTask
-            ChecklistTemplateTask.objects.bulk_create([ChecklistTemplateTask(template=template,title=title,required=True,order=i) for i,title in enumerate(titles)])
+            tasks=[ChecklistTemplateTask(template=template,title=title,required=True,order=i) for i,title in enumerate(titles)]
+            tasks += [ChecklistTemplateTask(template=template,title=title,required=False,order=len(tasks)+i) for i,title in enumerate(optional_titles)]
+            ChecklistTemplateTask.objects.bulk_create(tasks)
             messages.success(request,'Plantilla creada. Se aplicará a las nuevas solicitudes que pasen a ejecución.')
             return redirect('fieldservice:checklist_admin')
     return render(request,'fieldservice/checklist_admin.html',{'templates':ChecklistTemplate.objects.select_related('service_type').prefetch_related('tasks'),'services':ServiceType.objects.filter(active=True)})

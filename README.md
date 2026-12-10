@@ -1,8 +1,4 @@
-<<<<<<< HEAD
-# ServiGo!! — V3
-=======
 # ServiGo!! — V4 / Etapa 4
->>>>>>> 0917cd5 (Creacion de nuevos modulos)
 
 Aplicación web desarrollada con Django para conectar clientes con profesionales, facilitar la contratación de servicios y ofrecer un espacio comunitario para compartir preguntas y consejos sobre mantenimiento, reparaciones y mejoras del hogar.
 
@@ -59,11 +55,14 @@ Las publicaciones y respuestas nuevas pueden quedar pendientes de aprobación an
 
 ## Tecnologías
 
-- Python
+- Python 3.12+
 - Django 5.2
 - SQLite
 - Pillow
-- HTML y Tailwind CSS
+- ReportLab (PDF)
+- Requests (PayPal REST API)
+- python-dotenv (carga de variables desde `.env`)
+- HTML, CSS y Tailwind CSS
 
 ## Requisitos previos
 
@@ -71,7 +70,7 @@ Las publicaciones y respuestas nuevas pueden quedar pendientes de aprobación an
 - pip.
 - Git, si se desea clonar el repositorio.
 
-Para producción, configura variables de entorno en Windows PowerShell (Django no carga `.env` automáticamente):
+El proyecto carga las variables de `.env` automáticamente mediante `python-dotenv`. Para producción también puedes definirlas en el entorno del servidor:
 
 ```powershell
 $env:DJANGO_SECRET_KEY = "una-clave-aleatoria-larga"
@@ -125,6 +124,8 @@ Si ya tienes una instalación con datos, activa el entorno virtual correspondien
 
 ```powershell
 python -m pip install -r requirements.txt
+# En desarrollo local usa DJANGO_DEBUG=1 en .env
+# Copia .env.example como .env y completa las variables privadas
 python manage.py check
 python manage.py makemigrations
 python manage.py migrate
@@ -154,10 +155,10 @@ El comando puede ejecutarse nuevamente para comprobar si existen publicaciones i
 - Panel de indicadores limitado a usuarios staff, superusuario y roles ADMINISTRADOR/DESARROLLADOR. El rol desarrollador se agrega sin sustituir los roles existentes.
 - Chat privado cliente–técnico asociado a solicitud, disponible durante Aceptada, Programada y En ejecución; se cierra al completar/cancelar. Adjuntos PDF/imágenes (5 MB).
 - Centro de soporte con tickets, respuestas y FAQ administrables desde Django Admin.
-- Pagos demostrativos para Yappy, tarjeta, efectivo y PayPal Sandbox (simulación local). No se almacena número de tarjeta ni se realiza cobro real.
+- Pagos demostrativos para Yappy, tarjeta, efectivo y PayPal Sandbox mediante la API REST oficial Orders v2 (OAuth 2.0, creación de orden, checkout alojado y captura verificada por servidor). No se almacena número de tarjeta ni se realiza cobro real.
 - Planes Premium simulados por 30 días: $6 y $11, con badge 👑 en navegación y catálogo cuando hay suscripción activa.
 - Preferencias: tema, vista compacta, reducción de movimiento, recordatorios, privacidad del teléfono, contacto preferido y avisos.
-- Checkout demo en pantalla separada para pagos de servicios y suscripciones; PayPal simulado pide correo demo (no contraseña) y nunca guarda datos de tarjeta.
+- Checkout diferenciado: PayPal redirige al checkout oficial Sandbox por API REST; Yappy, tarjeta y efectivo permanecen como métodos demostrativos locales. No se guardan credenciales ni datos de tarjeta.
 - Mapa de Panamá embebido y enlaces de Google Maps a ubicaciones aproximadas de técnicos; no requiere API Key.
 - Datos demo: seis perfiles en David, Ciudad de Panamá, Chitré, Santiago, Colón y La Chorrera, con agenda semanal lunes-viernes 8:00–17:00 y sábado 9:00–13:00.
 - Privacidad de citas: solo superusuario consulta citas de terceros completas; clientes y técnicos ajenos no ven la identidad de las partes.
@@ -174,19 +175,21 @@ Cuentas de muestra: `tecnico_demo1` ... `tecnico_demo6`, `cliente_demo1` ... `cl
 Contraseña inicial para todas: `DemoServiGo!2026`. Cambia estas contraseñas y elimina los usuarios de demo antes de exponer el sitio en Internet.
 
 ### PayPal
-La pantalla etiquetada PayPal Sandbox es una simulación local de estado aprobado. No conecta a PayPal. Para integrar Sandbox real se requiere crear una app en PayPal Developer, configurar client ID/secret en variables de entorno y añadir confirmación de pago del lado servidor; no se deben guardar secretos en Git.
+PayPal Sandbox utiliza la API REST oficial de PayPal (OAuth 2.0 + Orders v2): ServiGo crea la orden, redirige al checkout alojado por PayPal, recibe el retorno y captura la orden desde el servidor. Se valida estado COMPLETED, moneda USD e importe antes de marcar el pago aprobado. Requiere credenciales propias en .env.
 
 ### Instalación/actualización Etapa 4
 
 ```powershell
 python -m pip install -r requirements.txt
+# En desarrollo local usa DJANGO_DEBUG=1 en .env
+# Copia .env.example como .env y completa las variables privadas
 python manage.py check
 python manage.py migrate
 python manage.py seed_stage4
 python manage.py runserver
 ```
 
-Migrations nuevas: `accounts/0004_user_developer_role.py`, `technicians/0006_technicianprofile_coordinates.py` y `stage4/0001_initial.py`.
+Migrations nuevas: `accounts/0004_user_developer_role.py`, `technicians/0006_technicianprofile_coordinates.py` y `stage4/0001_initial.py`, `stage4/0004_paypal_order_fields.py` y `billing/0002_invoice_payment_link.py`.
 Backup antes de migrar una base existente: copia `db.sqlite3` y `media/`.
 
 ## URLs principales
@@ -294,3 +297,155 @@ Instala las dependencias y aplica las migraciones con `pip install -r requiremen
 ### Módulos adicionales del proyecto final
 
 La aplicación `fieldservice` agrega registro histórico de equipos, checklists técnicos configurables por servicio, garantías y reclamos, y un centro de ayuda con artículos y votos únicos. Las operaciones se controlan en vistas y modelos; las nuevas tablas se crean mediante migraciones Django (no editar SQLite manualmente). Para usar las herramientas administrativas, inicia sesión con un usuario que tenga rol Administrador/Desarrollador o sea superusuario. Los checklists se crean en **Modulos → Configurar listas técnicas**; los artículos en **Modulos → Administrar artículos**.
+
+
+## Historial consolidado V3 y V4
+
+
+
+1. **Calendario público del técnico**
+   - El cliente abre el perfil del profesional aprobado y entra a su calendario.
+   - Los días verdes indican que queda al menos un horario disponible.
+   - Las citas ocupadas se muestran en rojo y las solicitudes con horario provisional en naranja.
+   - Al seleccionar una fecha se abre el formulario de solicitud con el técnico y la fecha ya seleccionados.
+   - Si el cliente inicia la solicitud desde el formulario general, al seleccionar técnico y fecha se cargan dinámicamente los horarios disponibles.
+
+2. **Reserva provisional de horario**
+   - Cuando el cliente envía una solicitud con día y hora, ese bloque queda reservado provisionalmente para ese técnico.
+   - El bloque se refleja en el calendario del técnico y del cliente.
+   - No se ofrece a otro cliente mientras la solicitud esté pendiente de cotización/aceptación.
+   - Se valida nuevamente en el servidor antes de crear la solicitud y al confirmar/programar la cita.
+
+3. **Cotización y programación**
+   - Solo el técnico individual asignado puede consultar y cotizar esa solicitud.
+   - Al aceptar la cotización, si ya había una fecha y hora solicitadas, se crea automáticamente la cita.
+   - Si no se había indicado fecha, el cliente puede abrir el calendario del mismo técnico desde el detalle de la solicitud y seleccionar un día y horario.
+   - La selección desde el calendario lleva al formulario de programación y crea una cita real.
+
+4. **Disponibilidad**
+   - Se respetan los horarios semanales, bloqueos de disponibilidad, citas existentes y horarios provisionales solicitados.
+   - Las validaciones se ejecutan en el servidor; no se confía solamente en los colores del calendario.
+   - Al reprogramar se actualiza también la fecha solicitada de la solicitud para evitar que el horario anterior quede bloqueado.
+
+5. **Cancelaciones, historial y avisos**
+   - La cancelación de una solicitud pide un motivo y lo registra en el historial.
+   - Las cancelaciones y cambios de cita notifican a los participantes correspondientes.
+   - Las vistas de calendario muestran eventos propios del cliente/técnico, sin mostrar información privada de otros clientes.
+
+6. **Documentación**
+   - README actualizado con el flujo V3.
+   - Este archivo resume las funciones y propone mensajes de commit.
+
+
+
+
+
+### Administración / roles
+- Rol `DESARROLLADOR` añadido a `accounts.User`.
+- Panel `/etapa4/panel/` restringido a staff, superusuario y roles Administrador/Desarrollador.
+- Administrador: indicadores de usuarios, profesionales, solicitudes, trabajos activos/completados, promedio de calificaciones, solicitudes recientes y desempeño de técnicos.
+- Desarrollador: pantalla de diagnóstico de entorno separada de la vista administrativa.
+- FAQ, pagos, suscripciones y tickets disponibles en Django Admin.
+
+### Chat de servicio
+- Conversación ligada a la solicitud y limitada a cliente + técnico asignado (staff autorizado).
+- Disponible después de aceptar la cotización y durante Programada/En ejecución.
+- Se cierra en Completada/Cancelada.
+- Mensajes con adjunto PDF/JPG/PNG/WEBP de máximo 5 MB.
+- Descarga de adjuntos autenticada y validada como participante.
+- Notificación a la otra parte al enviar mensajes.
+
+### Soporte y FAQ
+- Tickets por usuario, hilo de respuestas, estado abierto/en atención/cerrado.
+- Avisos al personal staff cuando se crea un ticket o el usuario escribe.
+- Avisos al usuario cuando soporte responde.
+- FAQ editables desde Administración y cargadas por el comando demo.
+
+### Pagos
+- Métodos en interfaz tipo carrusel: Yappy, tarjeta, efectivo y PayPal Sandbox.
+- Registra referencia, monto, método, estado y fecha.
+- Evita registrar una segunda aprobación de pago para la misma solicitud.
+- Yappy, tarjeta y efectivo son simulaciones; PayPal se conecta al entorno Sandbox oficial mediante Orders REST API.
+
+### Premium
+- $6 / 30 días: insignia Premium y preferencias de cuenta.
+- $11 / 30 días: insignia y prioridad/featured en el catálogo.
+- Se muestra corona en navegación, catálogo y perfil si la suscripción no venció.
+- Historial de suscripciones y pagos demo.
+
+### Ubicación
+- Campos de latitud/longitud para el perfil profesional, editables por staff.
+- Mapa Leaflet con pines de técnicos aprobados y enlace al perfil.
+- Ubicación aproximada; no mostrar ubicación residencial exacta.
+
+### Preferencias
+- Tema Sistema/Claro/Oscuro guardado en la base de datos y sincronizado con la preferencia del navegador.
+- Ajustes de avisos de correo, solicitudes y marketing.
+
+### Datos demo
+- `seed_stage4`: crea categorías/servicios, 6 profesionales ficticios con especialidades, ubicaciones aproximadas, horarios y reseñas 4–5 estrellas, 3 clientes de demostración y FAQ.
+- Usuarios demo comparten contraseña inicial; cambiar/eliminar antes de publicar.
+
+## Migraciones
+- `accounts/0004_user_developer_role.py`
+- `technicians/0006_technicianprofile_coordinates.py`
+- `stage4/0001_initial.py`
+
+## Commits sugeridos
+- `feat: panel de control con roles administrador y desarrollador`
+- `feat: chat privado asociado al servicio y adjuntos protegidos`
+- `feat: centro de soporte con tickets y FAQ`
+- `feat: pagos simulados y métodos de pago`
+- `feat: suscripciones premium de 6 y 11 dolares`
+- `feat: mapa de técnicos y ubicación aproximada`
+- `feat: preferencias y sincronización de tema`
+- `feat: perfiles demo con reseñas y especialidades`
+- `docs: documentar Etapa 4 e instalación`
+
+
+
+## PayPal Sandbox mediante API oficial
+
+- OAuth 2.0 Client Credentials desde el servidor.
+- Creación de órdenes con PayPal Orders REST API v2, intención CAPTURE y moneda USD.
+- Redirección al checkout oficial de PayPal Sandbox; ServiGo nunca solicita la contraseña de PayPal.
+- Captura server-side al regresar, comprobando estado COMPLETED, importe y moneda.
+- Se conservan los identificadores de orden y captura para auditoría.
+- Yappy, tarjeta y efectivo continúan como simulaciones locales.
+
+Configura `.env` en la raíz del proyecto (no lo subas a Git):
+
+```env
+PAYPAL_MODE=sandbox
+PAYPAL_CLIENT_ID=TU_SANDBOX_CLIENT_ID
+PAYPAL_CLIENT_SECRET=TU_SANDBOX_CLIENT_SECRET
+PAYPAL_RETURN_BASE_URL=https://tu-url-https-de-pruebas
+```
+
+Para probar en Windows local, usa `DJANGO_DEBUG=1` y deja `PAYPAL_RETURN_BASE_URL` vacío: ServiGo construye la URL de retorno con el host desde el que abriste la aplicación (por ejemplo, `http://127.0.0.1:8000`). Si pruebas desde otro dispositivo o PayPal rechaza la URL local, usa un túnel HTTPS y configura su URL en `PAYPAL_RETURN_BASE_URL`; en ese caso añade también el hostname a `DJANGO_ALLOWED_HOSTS`.
+
+## Facturación de servicios y suscripciones
+
+Los pagos aprobados de servicios y de Premium generan una factura consultable desde el menú Facturas. El PDF se construye bajo demanda con ReportLab, logo, folio, cliente, concepto, referencia e importe. El RUC se identifica expresamente como ficticio y el PDF indica que no es comprobante fiscal.
+
+## Instalación y actualización
+
+```powershell
+python -m pip install -r requirements.txt
+# En desarrollo local usa DJANGO_DEBUG=1 en .env
+# Copia .env.example como .env y completa las variables privadas
+python manage.py check
+python manage.py migrate
+python manage.py runserver
+```
+
+Conserva `db.sqlite3`, `media/` y todas las migraciones existentes. Haz copia de seguridad antes de actualizar. Si tu carpeta local todavía contiene `stage4/migrations/0004_paypal_order_identifiers.py` junto con `0004_paypal_order_fields.py`, elimina únicamente el archivo `0004_paypal_order_identifiers.py`: ambos crean los mismos campos y se debe conservar `0004_paypal_order_fields.py`.
+
+### Verificación manual recomendada
+
+1. Pagar Premium $6 y $11 con una cuenta Sandbox Personal y comprobar la activación solo después de la captura confirmada.
+2. Pagar una cotización aceptada con PayPal Sandbox y comprobar la factura PDF.
+3. Cancelar en PayPal y comprobar que no se activa la suscripción ni se aprueba el pago.
+4. Probar importe/moneda distintos y comprobar que no se aprueba.
+5. Probar Yappy, tarjeta y efectivo demo sin introducir datos bancarios reales.
+6. Probar equipos, listas técnicas, garantías/reclamos y centro de ayuda con los roles correspondientes.

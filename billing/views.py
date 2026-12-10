@@ -16,16 +16,17 @@ from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, Tabl
 
 from service_requests.models import ServiceRequest, Quotation
 from .models import Invoice
+from stage4.models import Payment
 
 
 def _authorized(user, service_request):
-    return (user.pk == service_request.requester_id or user.is_staff or
-            getattr(user, "role", "") == "ADMINISTRADOR")
+    return (user.pk == service_request.requester_id or user.is_staff or user.is_superuser or
+            getattr(user, "role", "") in ("ADMINISTRADOR", "DESARROLLADOR"))
 
 
 @login_required
 def invoice_list(request):
-    if request.user.is_staff or request.user.role == "ADMINISTRADOR":
+    if request.user.is_staff or request.user.is_superuser or request.user.role in ("ADMINISTRADOR", "DESARROLLADOR"):
         invoices = Invoice.objects.select_related("service_request", "issued_to")
     else:
         invoices = Invoice.objects.filter(issued_to=request.user).select_related("service_request")
@@ -99,7 +100,54 @@ def invoice_download(request, request_id):
 
 @login_required
 def invoice_detail(request, pk):
-    invoice = get_object_or_404(Invoice.objects.select_related("service_request"), pk=pk)
-    if not _authorized(request.user, invoice.service_request):
+    invoice = get_object_or_404(Invoice.objects.select_related("service_request", "payment", "issued_to"), pk=pk)
+    if invoice.issued_to_id != request.user.pk and not (request.user.is_staff or request.user.is_superuser or getattr(request.user, "role", "") in ("ADMINISTRADOR", "DESARROLLADOR")):
         raise PermissionDenied
     return render(request, "billing/invoice_detail.html", {"invoice": invoice})
+
+
+@login_required
+def payment_invoice_download(request, payment_id):
+    payment = get_object_or_404(Payment.objects.select_related("service_request", "user", "subscription"), pk=payment_id)
+    if payment.user_id != request.user.pk and not (request.user.is_staff or request.user.is_superuser or getattr(request.user, "role", "") in ("ADMINISTRADOR", "DESARROLLADOR")):
+        raise PermissionDenied("No puedes descargar esta factura.")
+    if payment.status != Payment.Status.APPROVED:
+        raise PermissionDenied("La factura estará disponible después de confirmar el pago.")
+    invoice = Invoice.objects.filter(payment=payment).first()
+    if invoice is None:
+        if payment.service_request_id:
+            invoice, _ = Invoice.objects.get_or_create(service_request=payment.service_request, defaults={
+                "payment": payment, "issued_to": payment.user, "amount": payment.amount,
+                "description": f"Servicio {payment.service_request.service_type} · solicitud #{payment.service_request_id}"})
+        else:
+            invoice = Invoice.objects.create(payment=payment, issued_to=payment.user, amount=payment.amount,
+                description=f"Suscripción {payment.get_plan_choice_display()} · 30 días")
+    return _render_invoice_pdf(invoice, payment)
+
+
+def _render_invoice_pdf(invoice, payment=None):
+    buffer = BytesIO()
+    doc = SimpleDocTemplate(buffer, pagesize=letter, rightMargin=48, leftMargin=48, topMargin=42, bottomMargin=42)
+    styles = getSampleStyleSheet()
+    styles.add(ParagraphStyle(name="BrandServiGoPayment", parent=styles["Title"], textColor=colors.HexColor("#176b50"), fontSize=22, leading=26))
+    logo_path = Path(__file__).resolve().parent.parent / "static" / "images" / "servigo-logo.png"
+    logo = Image(str(logo_path), width=2.6 * inch, height=.8 * inch) if logo_path.exists() else Paragraph("ServiGo!!", styles["BrandServiGoPayment"])
+    story = [logo, Spacer(1, 14), Paragraph("FACTURA · DOCUMENTO DE DEMOSTRACIÓN", styles["Heading2"]),
+        Paragraph(f"Folio: {escape(invoice.invoice_number)}", styles["Normal"]),
+        Paragraph(f"Fecha: {timezone.localtime(invoice.issued_at):%d/%m/%Y %H:%M}", styles["Normal"]),
+        Paragraph(f"Cliente: {escape(invoice.issued_to.get_full_name() or invoice.issued_to.username)}", styles["Normal"]),
+        Paragraph("ServiGo!! · RUC ficticio de demostración: 000000-0-000000", styles["Normal"]), Spacer(1, 18)]
+    ref = payment.reference if payment else invoice.invoice_number
+    table = Table([["Concepto", "Referencia", "Importe"],
+        [Paragraph(escape(invoice.description), styles["Normal"]), escape(ref), f"B/. {invoice.amount:.2f}"]],
+        colWidths=[3.4*inch, 1.5*inch, 1.15*inch])
+    table.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,0),colors.HexColor("#176b50")),
+        ("TEXTCOLOR",(0,0),(-1,0),colors.white),("FONTNAME",(0,0),(-1,0),"Helvetica-Bold"),
+        ("GRID",(0,0),(-1,-1),.5,colors.HexColor("#dce6de")),("VALIGN",(0,0),(-1,-1),"MIDDLE"),
+        ("PADDING",(0,0),(-1,-1),9)]))
+    story += [table, Spacer(1, 18), Paragraph(f"TOTAL PAGADO: B/. {invoice.amount:.2f}", styles["Heading2"]),
+        Paragraph("Este documento es un comprobante académico de ServiGo y no constituye factura fiscal.", styles["Italic"])]
+    doc.build(story)
+    response = HttpResponse(buffer.getvalue(), content_type="application/pdf")
+    response["Content-Disposition"] = f'attachment; filename="{invoice.invoice_number}.pdf"'
+    return response
