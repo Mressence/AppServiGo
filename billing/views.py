@@ -59,11 +59,14 @@ def invoice_download(request, request_id):
     styles = getSampleStyleSheet()
     styles.add(ParagraphStyle(name="BrandServiGo", parent=styles["Title"], textColor=colors.HexColor("#176b50"), fontSize=22, leading=26))
     logo_path = Path(__file__).resolve().parent.parent / "static" / "images" / "servigo-logo.png"
-    logo = Image(str(logo_path), width=2.6 * inch, height=0.8 * inch) if logo_path.exists() else Paragraph("ServiGo!!", styles["BrandServiGo"])
+    logo = Image(str(logo_path), width=2.4 * inch, height=0.57 * inch) if logo_path.exists() else Paragraph("ServiGo!!", styles["BrandServiGo"])
     p = lambda value: Paragraph(escape(str(value or "—")), styles["Normal"])
     story = [
         logo, Paragraph("FACTURA DE SERVICIO · DOCUMENTO DE PRUEBA", styles["Heading2"]), Spacer(1, 8),
-        p("RUC: 155-000-000000-0000 (FICTICIO)"),
+        p("ServiGo · Servicios profesionales y asistencia técnica"),
+        p("Dirección comercial: Ciudad de David, distrito de David, Chiriquí, Panamá"),
+        p("RUC de demostración: 155-000-000000-0000 (DATO FICTICIO)"),
+        p("Contacto: soporte ServiGo · Documento académico, no fiscal"),
         p(f"Factura: {invoice.invoice_number}"),
         p(f"Fecha de emisión: {timezone.localtime(invoice.issued_at):%d/%m/%Y %H:%M}"),
         Spacer(1, 14), Paragraph("Datos del cliente", styles["Heading3"]),
@@ -131,12 +134,14 @@ def _render_invoice_pdf(invoice, payment=None):
     styles = getSampleStyleSheet()
     styles.add(ParagraphStyle(name="BrandServiGoPayment", parent=styles["Title"], textColor=colors.HexColor("#176b50"), fontSize=22, leading=26))
     logo_path = Path(__file__).resolve().parent.parent / "static" / "images" / "servigo-logo.png"
-    logo = Image(str(logo_path), width=2.6 * inch, height=.8 * inch) if logo_path.exists() else Paragraph("ServiGo!!", styles["BrandServiGoPayment"])
+    logo = Image(str(logo_path), width=2.4 * inch, height=.57 * inch) if logo_path.exists() else Paragraph("ServiGo!!", styles["BrandServiGoPayment"])
     story = [logo, Spacer(1, 14), Paragraph("FACTURA · DOCUMENTO DE DEMOSTRACIÓN", styles["Heading2"]),
         Paragraph(f"Folio: {escape(invoice.invoice_number)}", styles["Normal"]),
         Paragraph(f"Fecha: {timezone.localtime(invoice.issued_at):%d/%m/%Y %H:%M}", styles["Normal"]),
         Paragraph(f"Cliente: {escape(invoice.issued_to.get_full_name() or invoice.issued_to.username)}", styles["Normal"]),
-        Paragraph("ServiGo!! · RUC ficticio de demostración: 000000-0-000000", styles["Normal"]), Spacer(1, 18)]
+        Paragraph("ServiGo · Ciudad de David, Chiriquí, Panamá", styles["Normal"]),
+        Paragraph("RUC de demostración: 155-000-000000-0000 (dato ficticio)", styles["Normal"]),
+        Paragraph("Contacto: soporte ServiGo · Documento académico, no fiscal", styles["Normal"]), Spacer(1, 18)]
     ref = payment.reference if payment else invoice.invoice_number
     table = Table([["Concepto", "Referencia", "Importe"],
         [Paragraph(escape(invoice.description), styles["Normal"]), escape(ref), f"B/. {invoice.amount:.2f}"]],

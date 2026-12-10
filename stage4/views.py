@@ -68,11 +68,17 @@ def premium(request):
     plans={"PREMIUM6":Decimal("6.00"),"PREMIUM11":Decimal("11.00")}
     if request.method=="POST":
         plan=request.POST.get("plan"); method=request.POST.get("method")
-        if plan not in plans or method not in dict(Payment.Method.choices):
-            messages.error(request,"Selecciona un plan y método válido."); return redirect("stage4:premium")
+        premium_methods = {Payment.Method.CARD, Payment.Method.YAPPY, Payment.Method.PAYPAL}
+        if plan not in plans or method not in premium_methods:
+            messages.error(request,"Para Premium selecciona tarjeta, Yappy o PayPal. El efectivo no está disponible para suscripciones."); return redirect("stage4:premium")
         payment=Payment.objects.create(user=request.user,amount=plans[plan],method=method,status=Payment.Status.PENDING,reference="SGP-"+uuid.uuid4().hex[:12].upper(),plan_choice=plan)
         return redirect("stage4:checkout",payment_id=payment.pk)
-    return render(request,"stage4/premium.html",{"subscription":active,"methods":Payment.Method.choices})
+    premium_methods = [(Payment.Method.PAYPAL, "PayPal Sandbox"), (Payment.Method.CARD, "Tarjeta"), (Payment.Method.YAPPY, "Yappy")]
+    plans = [
+        ("PREMIUM6", "6.00", "Premium Esencial", "ESENCIAL", ["Insignia Premium en tu perfil", "Preferencias avanzadas", "Recordatorios personalizados"]),
+        ("PREMIUM11", "11.00", "Premium Plus 👑", "MÁS BENEFICIOS", ["Todos los beneficios Esencial", "Perfil destacado en exploración", "Mayor visibilidad en el catálogo", "Herramientas adicionales"]),
+    ]
+    return render(request,"stage4/premium.html",{"subscription":active,"methods":premium_methods,"plans":plans})
 
 @login_required
 def payment(request, request_id):
@@ -306,8 +312,13 @@ def support_ticket(request,pk):
 
 @login_required
 def technician_map(request):
-    qs=TechnicianProfile.objects.filter(status="APROBADO",user__is_active=True,category__active=True,latitude__gte=7.0,latitude__lte=9.8,longitude__gte=-83.2,longitude__lte=-77.0).select_related("user","category")
-    return render(request,"stage4/map.html",{"technicians":qs})
+    qs=TechnicianProfile.objects.filter(status="APROBADO",user__is_active=True,category__active=True,latitude__gte=7.0,latitude__lte=9.8,longitude__gte=-83.2,longitude__lte=-77.0).exclude(latitude__isnull=True).exclude(longitude__isnull=True).select_related("user","category")
+    markers = [{"lat": float(t.latitude), "lng": float(t.longitude),
+                "name": t.user.get_full_name() or t.user.username,
+                "specialty": str(t.category or t.professional_title),
+                "url": reverse("technicians:public_profile", args=[t.pk])} for t in qs]
+    import json
+    return render(request,"stage4/map.html",{"technicians":qs,"markers_json":json.dumps(markers)})
 
 @login_required
 def help_faq(request):

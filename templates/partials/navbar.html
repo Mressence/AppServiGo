@@ -1,6 +1,7 @@
+{% load static %}
 <nav class="sg-navbar sticky top-0 z-50 border-b backdrop-blur-xl">
   <div class="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
-    <a href="{% url 'home' %}" class="sg-brand shrink-0" aria-label="ServiGo, inicio"><span>Servi</span><span class="sg-brand-accent">Go!!</span></a>
+    <a href="{% url 'home' %}" class="sg-brand flex shrink-0 items-center gap-2" aria-label="ServiGo, inicio"><img src="{% static 'images/servigo-mark.png' %}" alt="" class="h-9 w-9 rounded-lg"><span>Servi<span class="sg-brand-accent">Go!</span></span></a>
     <div class="flex items-center gap-2">
       {% if user.is_authenticated %}
       <div class="sg-nav-groups">
