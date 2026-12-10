@@ -133,6 +133,13 @@ def accept_quotation(*, quotation, requester):
     quotation.status = Quotation.Status.ACEPTADA
     quotation.save(update_fields=["status", "updated_at"])
     request_obj.quotations.exclude(pk=quotation.pk).update(status=Quotation.Status.RECHAZADA)
+    if target_status == ServiceRequest.Status.EN_EJECUCION:
+        from fieldservice.models import ChecklistTemplate, WorkChecklist, WorkChecklistItem
+        template = ChecklistTemplate.objects.filter(service_type=request_obj.service_type, active=True).prefetch_related('tasks').first()
+        if template:
+            checklist, created = WorkChecklist.objects.get_or_create(service_request=request_obj, defaults={'template': template})
+            if created:
+                WorkChecklistItem.objects.bulk_create([WorkChecklistItem(checklist=checklist, title=task.title, description=task.description, required=task.required, order=task.order) for task in template.tasks.all()])
     previous = request_obj.status
     request_obj.assigned_technician = quotation.technician
     request_obj.status = ServiceRequest.Status.ACEPTADA
@@ -188,6 +195,19 @@ def transition_request(*, request_obj, actor, target_status, cancellation_reason
             raise ValidationError("La transición solicitada no está permitida desde el estado actual.")
         if target_status == ServiceRequest.Status.EN_EJECUCION and not Appointment.objects.filter(service_request=request_obj, status__in=[Appointment.Status.PROGRAMADA, Appointment.Status.CONFIRMADA]).exists():
             raise ValidationError("Primero debe existir una cita programada o confirmada.")
+        if target_status == ServiceRequest.Status.COMPLETADA:
+            from fieldservice.models import ChecklistTemplate, WorkChecklist, WorkChecklistItem
+            template = ChecklistTemplate.objects.filter(service_type=request_obj.service_type, active=True).prefetch_related('tasks').first()
+            if template:
+                checklist, created = WorkChecklist.objects.get_or_create(service_request=request_obj, defaults={'template': template})
+                if created:
+                    WorkChecklistItem.objects.bulk_create([WorkChecklistItem(checklist=checklist, title=task.title, description=task.description, required=task.required, order=task.order) for task in template.tasks.all()])
+            try:
+                checklist = request_obj.work_checklist
+            except WorkChecklist.DoesNotExist:
+                checklist = None
+            if checklist and checklist.items.filter(required=True, done=False).exists():
+                raise ValidationError("No se puede completar el servicio: quedan tareas obligatorias pendientes en la lista de verificación.")
         if not (is_admin or is_assigned):
             raise PermissionDenied("Solo el técnico asignado o el administrador puede actualizar el trabajo.")
         if not is_admin:
@@ -325,6 +345,18 @@ def finish_appointment(*, appointment, actor):
         raise PermissionDenied("Solo el técnico asignado o administrador puede completar el servicio.")
     if appointment.status not in (Appointment.Status.PROGRAMADA, Appointment.Status.CONFIRMADA):
         raise ValidationError("La cita no se puede completar en su estado actual.")
+    from fieldservice.models import ChecklistTemplate, WorkChecklist, WorkChecklistItem
+    template = ChecklistTemplate.objects.filter(service_type=request_obj.service_type, active=True).prefetch_related('tasks').first()
+    if template:
+        checklist, created = WorkChecklist.objects.get_or_create(service_request=request_obj, defaults={'template': template})
+        if created:
+            WorkChecklistItem.objects.bulk_create([WorkChecklistItem(checklist=checklist, title=task.title, description=task.description, required=task.required, order=task.order) for task in template.tasks.all()])
+    try:
+        checklist = request_obj.work_checklist
+    except WorkChecklist.DoesNotExist:
+        checklist = None
+    if checklist and checklist.items.filter(required=True, done=False).exists():
+        raise ValidationError("No se puede completar el servicio: quedan tareas obligatorias pendientes en la lista de verificación.")
     appointment.status = Appointment.Status.COMPLETADA
     appointment.save(update_fields=["status", "updated_at"])
     previous = request_obj.status

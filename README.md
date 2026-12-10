@@ -1,4 +1,8 @@
+<<<<<<< HEAD
 # ServiGo!! — V3
+=======
+# ServiGo!! — V4 / Etapa 4
+>>>>>>> 0917cd5 (Creacion de nuevos modulos)
 
 Aplicación web desarrollada con Django para conectar clientes con profesionales, facilitar la contratación de servicios y ofrecer un espacio comunitario para compartir preguntas y consejos sobre mantenimiento, reparaciones y mejoras del hogar.
 
@@ -67,6 +71,16 @@ Las publicaciones y respuestas nuevas pueden quedar pendientes de aprobación an
 - pip.
 - Git, si se desea clonar el repositorio.
 
+Para producción, configura variables de entorno en Windows PowerShell (Django no carga `.env` automáticamente):
+
+```powershell
+$env:DJANGO_SECRET_KEY = "una-clave-aleatoria-larga"
+$env:DJANGO_DEBUG = "0"
+$env:DJANGO_ALLOWED_HOSTS = "tu-dominio.com"
+```
+
+No uses la clave de desarrollo como fallback en producción.
+
 ## Instalación limpia en Windows PowerShell
 
 Desde la carpeta del proyecto que contiene `manage.py`, ejecuta:
@@ -132,6 +146,49 @@ Ejecuta este comando después de aplicar las migraciones y crear al menos una cu
 
 El comando puede ejecutarse nuevamente para comprobar si existen publicaciones iniciales; las publicaciones que ya existen no deberían duplicarse.
 
+
+
+## Etapa 4 — herramientas de operación, comunidad y pagos demo
+
+### Incluye
+- Panel de indicadores limitado a usuarios staff, superusuario y roles ADMINISTRADOR/DESARROLLADOR. El rol desarrollador se agrega sin sustituir los roles existentes.
+- Chat privado cliente–técnico asociado a solicitud, disponible durante Aceptada, Programada y En ejecución; se cierra al completar/cancelar. Adjuntos PDF/imágenes (5 MB).
+- Centro de soporte con tickets, respuestas y FAQ administrables desde Django Admin.
+- Pagos demostrativos para Yappy, tarjeta, efectivo y PayPal Sandbox (simulación local). No se almacena número de tarjeta ni se realiza cobro real.
+- Planes Premium simulados por 30 días: $6 y $11, con badge 👑 en navegación y catálogo cuando hay suscripción activa.
+- Preferencias: tema, vista compacta, reducción de movimiento, recordatorios, privacidad del teléfono, contacto preferido y avisos.
+- Checkout demo en pantalla separada para pagos de servicios y suscripciones; PayPal simulado pide correo demo (no contraseña) y nunca guarda datos de tarjeta.
+- Mapa de Panamá embebido y enlaces de Google Maps a ubicaciones aproximadas de técnicos; no requiere API Key.
+- Datos demo: seis perfiles en David, Ciudad de Panamá, Chitré, Santiago, Colón y La Chorrera, con agenda semanal lunes-viernes 8:00–17:00 y sábado 9:00–13:00.
+- Privacidad de citas: solo superusuario consulta citas de terceros completas; clientes y técnicos ajenos no ven la identidad de las partes.
+- Solo superusuario puede elevar cuentas a ADMINISTRADOR/DESARROLLADOR o conceder privilegios staff/superuser desde Django Admin.
+
+### Datos de demostración
+Tras migrar, ejecuta:
+
+```powershell
+python manage.py seed_stage4
+```
+
+Cuentas de muestra: `tecnico_demo1` ... `tecnico_demo6`, `cliente_demo1` ... `cliente_demo3`.
+Contraseña inicial para todas: `DemoServiGo!2026`. Cambia estas contraseñas y elimina los usuarios de demo antes de exponer el sitio en Internet.
+
+### PayPal
+La pantalla etiquetada PayPal Sandbox es una simulación local de estado aprobado. No conecta a PayPal. Para integrar Sandbox real se requiere crear una app en PayPal Developer, configurar client ID/secret en variables de entorno y añadir confirmación de pago del lado servidor; no se deben guardar secretos en Git.
+
+### Instalación/actualización Etapa 4
+
+```powershell
+python -m pip install -r requirements.txt
+python manage.py check
+python manage.py migrate
+python manage.py seed_stage4
+python manage.py runserver
+```
+
+Migrations nuevas: `accounts/0004_user_developer_role.py`, `technicians/0006_technicianprofile_coordinates.py` y `stage4/0001_initial.py`.
+Backup antes de migrar una base existente: copia `db.sqlite3` y `media/`.
+
 ## URLs principales
 
 | Ruta | Función |
@@ -150,6 +207,12 @@ El comando puede ejecutarse nuevamente para comprobar si existen publicaciones i
 | `/comunidad/nueva/` | Crear una publicación |
 | `/comunidad/moderacion/` | Moderación de la comunidad |
 | `/admin/` | Administración de Django |
+| `/etapa4/panel/` | Panel de indicadores |
+| `/etapa4/premium/` | Planes Premium |
+| `/etapa4/mapa-tecnicos/` | Mapa de técnicos |
+| `/etapa4/soporte/` | Tickets de soporte |
+| `/etapa4/faq/` | Preguntas frecuentes |
+| `/etapa4/preferencias/` | Preferencias de usuario |
 
 Las rutas pueden variar si se modifican las configuraciones de URL del proyecto.
 
@@ -227,3 +290,7 @@ La versión V3 conserva las aplicaciones existentes y añade:
 - `notifications/0001_initial.py`
 
 Instala las dependencias y aplica las migraciones con `pip install -r requirements.txt` y `python manage.py migrate`.
+
+### Módulos adicionales del proyecto final
+
+La aplicación `fieldservice` agrega registro histórico de equipos, checklists técnicos configurables por servicio, garantías y reclamos, y un centro de ayuda con artículos y votos únicos. Las operaciones se controlan en vistas y modelos; las nuevas tablas se crean mediante migraciones Django (no editar SQLite manualmente). Para usar las herramientas administrativas, inicia sesión con un usuario que tenga rol Administrador/Desarrollador o sea superusuario. Los checklists se crean en **Modulos → Configurar listas técnicas**; los artículos en **Modulos → Administrar artículos**.

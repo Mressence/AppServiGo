@@ -14,7 +14,7 @@
 <script>
     (() => {
         try {
-            const saved = localStorage.getItem("servigo-theme");
+            const saved = "{{ servigo_saved_theme|default:'' }}" || localStorage.getItem("servigo-theme");
             const valid = ["dark", "light", "system"].includes(saved);
             const preference = valid ? saved : "system";
 
@@ -237,11 +237,33 @@
             transition: none !important;
         }
     }
+
+    /* Navegación compacta, con menús desplegables accesibles */
+    .sg-navbar { background: color-mix(in srgb, var(--sg-nav) 92%, transparent); color:var(--sg-text); }
+    .sg-nav-groups { display:flex; align-items:center; gap:.35rem; }
+    .sg-nav-dropdown { position:relative; }
+    .sg-nav-trigger { list-style:none; display:flex; align-items:center; gap:.45rem; padding:.65rem .85rem; border:1px solid transparent; border-radius:.8rem; font-weight:650; color:var(--sg-text); cursor:pointer; white-space:nowrap; }
+    .sg-nav-trigger::-webkit-details-marker { display:none; }
+    .sg-nav-trigger:hover,.sg-nav-dropdown[open]>.sg-nav-trigger { background:var(--sg-surface); border-color:var(--sg-border); }
+    .sg-nav-menu { position:absolute; top:calc(100% + .5rem); left:0; z-index:60; min-width:245px; padding:.45rem; border:1px solid var(--sg-border); border-radius:1rem; background:var(--sg-surface); color:var(--sg-text); box-shadow:0 18px 42px rgb(0 0 0 / 13%); }
+    .sg-menu-right { right:0; left:auto; }
+    .sg-nav-menu a { display:flex; align-items:center; gap:.75rem; padding:.7rem .75rem; border-radius:.75rem; color:var(--sg-text); }
+    .sg-nav-menu a:hover { background:var(--sg-bg); }
+    .sg-nav-menu a span:first-child { font-size:1.2rem; }
+    .sg-nav-menu small { display:block; font-size:.75rem; color:var(--sg-muted); font-weight:400; }
+    .sg-avatar { display:inline-flex; align-items:center; justify-content:center; width:2.3rem;height:2.3rem;border-radius:50%;font-weight:800;background:var(--sg-primary);color:white; }
+    .sg-logout { padding:.6rem .75rem;border-radius:.75rem;font-weight:700;color:#b91c1c;background:#fee2e2; }
+    .sg-support-fab { position:fixed;right:1.15rem;bottom:1.2rem;z-index:70;display:flex;align-items:center;gap:.6rem;padding:.85rem 1rem;border-radius:999px;background:#176b50;color:#fff;box-shadow:0 10px 30px rgb(18 61 53 / 25%);font-weight:750; }
+    .sg-support-fab:hover { transform:translateY(-2px);background:#123d35; }
+    [data-compact="true"] main { font-size:.94rem; }
+    [data-reduce-motion="true"] *,[data-reduce-motion="true"] *::before,[data-reduce-motion="true"] *::after { animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important; }
+    @media(max-width:680px){ .sg-nav-groups{gap:0}.sg-nav-trigger{padding:.55rem .6rem;font-size:.83rem}.sg-nav-menu{min-width:220px}.sg-navbar .sg-brand{font-size:1.1rem}.sg-support-fab{right:.8rem;bottom:.8rem;padding:.8rem}.sg-support-fab span{display:none} }
+
 </style>
 
 </head>
 
-<body class="min-h-screen bg-slate-50 text-slate-800">
+<body class="min-h-screen bg-slate-50 text-slate-800" data-compact="{{ servigo_compact_mode|yesno:'true,false' }}" data-reduce-motion="{{ servigo_reduce_motion|yesno:'true,false' }}">
 
 {% include "partials/navbar.html" %}
 
@@ -261,6 +283,7 @@
 </main>
 
 {% include "partials/footer.html" %}
+{% if user.is_authenticated %}<a class="sg-support-fab" href="{% url 'stage4:support' %}" aria-label="Atención al cliente"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11a9 9 0 0 1 18 0"/><path d="M3 11v5a2 2 0 0 0 2 2h2v-7H5a2 2 0 0 0-2 2Z"/><path d="M21 11v5a2 2 0 0 1-2 2h-2v-7h2a2 2 0 0 1 2 2Z"/><path d="M17 18a5 5 0 0 1-5 3h-1"/></svg><span>Atención al cliente</span></a>{% endif %}
 
 
 <script>
@@ -306,7 +329,7 @@
         let preference = "system";
 
         try {
-            const saved = localStorage.getItem("servigo-theme");
+            const saved = "{{ servigo_saved_theme|default:'' }}" || localStorage.getItem("servigo-theme");
 
             if (["light", "dark", "system"].includes(saved)) {
                 preference = saved;

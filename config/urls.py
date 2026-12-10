@@ -14,6 +14,8 @@ urlpatterns = [
     path("comunidad/", include("community.urls")),
     path("facturacion/", include("billing.urls")),
     path("notificaciones/", include("notifications.urls")),
+    path("etapa4/", include("stage4.urls")),
+    path("modulos/", include("fieldservice.urls")),
 ]
 
 if settings.DEBUG:

@@ -1,78 +1,35 @@
-
-<nav class="sg-navbar sticky top-0 z-50">
-    <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
-
-        <a href="{% url 'home' %}" class="sg-brand shrink-0" aria-label="ServiGo, inicio">
-            <span>Servi</span><span class="sg-brand-accent">Go!!</span>
-        </a>
-
-        <div class="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
-         
-
-            {% if user.is_authenticated %}
-
-                <a href="{% url 'community:list' %}" class="sg-nav-link">
-    Comunidad
-</a>
-
-                <a href="{% url 'catalog:catalog' %}" class="sg-nav-link">
-                    Servicios
-                </a>
-
-                {% if user.role == 'TECNICO' %}
-                    <a href="{% url 'service_requests:list' %}" class="sg-nav-link">Mis trabajos</a>
-                    <a href="{% url 'technicians:calendar' %}" class="sg-nav-link">Calendario</a>
-                    <a href="{% url 'technicians:availability' %}" class="sg-nav-link">Disponibilidad</a>
-                {% elif user.role != 'ADMINISTRADOR' and not user.is_staff %}
-                    <a href="{% url 'service_requests:list' %}" class="sg-nav-link">Mis solicitudes</a>
-                    <a href="{% url 'service_requests:appointment_list' %}" class="sg-nav-link">Mis citas</a>
-                    <a href="{% url 'technicians:calendar' %}" class="sg-nav-link">Calendario</a>
-                {% else %}
-                    <a href="{% url 'technicians:calendar' %}" class="sg-nav-link">Calendario</a>
-                {% endif %}
-
-                <a href="{% url 'notifications:list' %}" class="sg-nav-link">
-                    Notificaciones
-                    {% if user.unread_notifications_count %}<span class="ml-1 rounded-full bg-rose-600 px-2 py-0.5 text-xs font-bold text-white">{{ user.unread_notifications_count }}</span>{% endif %}
-                </a>
-                {% if user.role != 'TECNICO' %}
-                    <a href="{% url 'billing:list' %}" class="sg-nav-link">Facturas</a>
-                {% endif %}
-
-                <a href="{% url 'accounts:profile' %}" class="sg-nav-link">
-                    <span class="sg-profile-icon" aria-hidden="true">{{ user.username|first|upper }}</span>
-                    <span>Mi perfil</span>
-                </a>
-
-                {% if user.is_staff or user.role == 'ADMINISTRADOR' %}
-                    <a href="{% url 'admin:index' %}" class="sg-nav-link">
-                        Administración
-                    </a>
-                {% endif %}
-
-                <form method="post" action="{% url 'accounts:logout' %}" class="inline-flex">
-                    {% csrf_token %}
-                    <button type="submit" class="sg-button sg-button-danger sg-button-sm">
-                        Salir
-                    </button>
-                </form>
-
-            {% else %}
-
-                <a href="{% url 'catalog:catalog' %}" class="sg-nav-link">
-                    Servicios
-                </a>
-
-                <a href="{% url 'accounts:login' %}" class="sg-nav-link">
-                    Ingresar
-                </a>
-
-                <a href="{% url 'accounts:register' %}" class="sg-button sg-button-primary sg-button-sm">
-                    Crear cuenta
-                </a>
-
-            {% endif %}
-
-        </div>
+<nav class="sg-navbar sticky top-0 z-50 border-b backdrop-blur-xl">
+  <div class="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
+    <a href="{% url 'home' %}" class="sg-brand shrink-0" aria-label="ServiGo, inicio"><span>Servi</span><span class="sg-brand-accent">Go!!</span></a>
+    <div class="flex items-center gap-2">
+      {% if user.is_authenticated %}
+      <div class="sg-nav-groups">
+        <details class="sg-nav-dropdown"><summary class="sg-nav-trigger"><span>Explorar</span><span aria-hidden="true">⌄</span></summary><div class="sg-nav-menu">
+          <a href="{% url 'catalog:catalog' %}"><span>🧰</span><span><b>Servicios</b><small>Encuentra profesionales</small></span></a>
+          <a href="{% url 'community:list' %}"><span>💬</span><span><b>Comunidad</b><small>Ideas y experiencias</small></span></a>
+          <a href="{% url 'stage4:map' %}"><span>📍</span><span><b>Mapa de técnicos</b><small>Explora por ubicación</small></span></a>
+        </div></details>
+        <details class="sg-nav-dropdown"><summary class="sg-nav-trigger"><span>Mi ServiGo</span><span aria-hidden="true">⌄</span></summary><div class="sg-nav-menu">
+          {% if user.role == 'TECNICO' %}<a href="{% url 'service_requests:list' %}"><span>🛠️</span><span><b>Mis trabajos</b><small>Solicitudes asignadas</small></span></a><a href="{% url 'technicians:calendar' %}"><span>📅</span><span><b>Calendario</b><small>Agenda y disponibilidad</small></span></a><a href="{% url 'technicians:availability' %}"><span>⏰</span><span><b>Horarios</b><small>Gestiona tu tiempo</small></span></a>
+          {% else %}<a href="{% url 'service_requests:list' %}"><span>📋</span><span><b>Mis solicitudes</b><small>Seguimiento de servicios</small></span></a><a href="{% url 'service_requests:appointment_list' %}"><span>📆</span><span><b>Mis citas</b><small>Fechas y horarios</small></span></a>{% endif %}
+          <a href="{% url 'notifications:list' %}"><span>🔔</span><span><b>Notificaciones</b><small>Mensajes y novedades {% if user.unread_notifications_count %}({{ user.unread_notifications_count }}){% endif %}</small></span></a>
+          <a href="{% url 'billing:list' %}"><span>🧾</span><span><b>Facturas</b><small>Historial de pagos</small></span></a>
+          <a href="{% url 'fieldservice:equipment_list' %}"><span>🔧</span><span><b>Mis equipos</b><small>Equipos registrados</small></span></a>
+          <a href="{% url 'fieldservice:help_center' %}"><span>📚</span><span><b>Centro de ayuda</b><small>Guías y artículos</small></span></a>
+          <a href="{% url 'fieldservice:my_claims' %}"><span>🛡️</span><span><b>Garantías y reclamos</b><small>Seguimiento de garantías</small></span></a>
+          {% if user.is_staff or user.is_superuser or user.role == 'ADMINISTRADOR' or user.role == 'DESARROLLADOR' %}<a href="{% url 'fieldservice:checklist_admin' %}"><span>☑️</span><span><b>Configurar listas técnicas</b><small>Tareas por servicio</small></span></a><a href="{% url 'fieldservice:article_admin' %}"><span>📝</span><span><b>Administrar artículos</b><small>Publicar centro de ayuda</small></span></a>{% endif %}
+        </div></details>
+        <details class="sg-nav-dropdown"><summary class="sg-nav-trigger"><span>Cuenta</span><span aria-hidden="true">⌄</span></summary><div class="sg-nav-menu sg-menu-right">
+          <a href="{% url 'accounts:profile' %}"><span>👤</span><span><b>Mi perfil</b><small>Datos de tu cuenta</small></span></a><a href="{% url 'stage4:preferences' %}"><span>⚙️</span><span><b>Preferencias</b><small>Personaliza ServiGo</small></span></a><a href="{% url 'stage4:premium' %}"><span>👑</span><span><b>Premium</b><small>Mejora tu experiencia</small></span></a>
+          {% if user.is_staff or user.is_superuser or user.role == 'ADMINISTRADOR' or user.role == 'DESARROLLADOR' %}<a href="{% url 'stage4:dashboard' %}"><span>📊</span><span><b>Panel de gestión</b><small>Administración interna</small></span></a>{% endif %}
+          {% if user.is_staff or user.is_superuser %}<a href="{% url 'admin:index' %}"><span>🛡️</span><span><b>Administración Django</b><small>Gestión avanzada</small></span></a>{% endif %}
+        </div></details>
+      </div>
+      <a href="{% url 'accounts:profile' %}" class="sg-avatar" title="Mi perfil">{{ user.username|first|upper }}</a>
+      <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button type="submit" class="sg-logout">Salir</button></form>
+      {% else %}
+      <a href="{% url 'catalog:catalog' %}" class="sg-nav-trigger">Servicios</a><a href="{% url 'accounts:login' %}" class="sg-nav-trigger">Ingresar</a><a href="{% url 'accounts:register' %}" class="sg-button sg-button-primary sg-button-sm">Crear cuenta</a>
+      {% endif %}
     </div>
+  </div>
 </nav>

@@ -12,6 +12,7 @@ __pycache__/
 # Configuración privada
 .env
 .env.*
+!.env.example
 
 # Base de datos local
 db.sqlite3

@@ -139,6 +139,7 @@ class Appointment(models.Model):
     end_at = models.DateTimeField("Finalización")
     status = models.CharField(max_length=15, choices=Status.choices, default=Status.PROGRAMADA)
     notes = models.TextField("Notas", blank=True)
+    reminder_sent = models.BooleanField(default=False, verbose_name="Recordatorio enviado")
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="created_appointments")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

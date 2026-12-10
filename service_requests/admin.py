@@ -46,10 +46,31 @@ class AppointmentAdmin(admin.ModelAdmin):
     list_display = ("service_request", "technician", "start_at", "end_at", "status")
     list_filter = ("status", "start_at")
 
+    def has_module_permission(self, request):
+        return request.user.is_superuser
+    def has_view_permission(self, request, obj=None):
+        return request.user.is_superuser
+    def has_add_permission(self, request):
+        return request.user.is_superuser
+    def has_change_permission(self, request, obj=None):
+        return request.user.is_superuser
+    def has_delete_permission(self, request, obj=None):
+        return request.user.is_superuser
+
 @admin.register(Cancellation)
 class CancellationAdmin(admin.ModelAdmin):
     list_display = ("service_request", "cancelled_by", "reason", "created_at")
     readonly_fields = ("created_at",)
+    def has_module_permission(self, request):
+        return request.user.is_superuser
+    def has_view_permission(self, request, obj=None):
+        return request.user.is_superuser
+    def has_add_permission(self, request):
+        return request.user.is_superuser
+    def has_change_permission(self, request, obj=None):
+        return request.user.is_superuser
+    def has_delete_permission(self, request, obj=None):
+        return request.user.is_superuser
 
 @admin.register(ServiceHistory)
 class ServiceHistoryAdmin(admin.ModelAdmin):
