@@ -67,20 +67,24 @@ def preferences(request):
 @login_required
 def premium(request):
     active=Subscription.objects.filter(user=request.user,status="ACTIVE").filter(Q(expires_at__isnull=True)|Q(expires_at__gt=timezone.now())).first()
-    plans={"PREMIUM6":Decimal("6.00"),"PREMIUM11":Decimal("11.00")}
+    premium_prices = {"PREMIUM6": Decimal("6.00"), "PREMIUM11": Decimal("11.00")}
     if request.method=="POST":
         plan=request.POST.get("plan"); method=request.POST.get("method")
         premium_methods = {Payment.Method.CARD, Payment.Method.YAPPY, Payment.Method.PAYPAL}
-        if plan not in plans or method not in premium_methods:
+        if plan not in premium_prices or method not in premium_methods:
             messages.error(request,"Para Premium selecciona tarjeta, Yappy o PayPal. El efectivo no está disponible para suscripciones."); return redirect("stage4:premium")
-        payment=Payment.objects.create(user=request.user,amount=plans[plan],method=method,status=Payment.Status.PENDING,reference="SGP-"+uuid.uuid4().hex[:12].upper(),plan_choice=plan)
+        payment=Payment.objects.create(user=request.user,amount=premium_prices[plan],method=method,status=Payment.Status.PENDING,reference="SGP-"+uuid.uuid4().hex[:12].upper(),plan_choice=plan)
         return redirect("stage4:checkout",payment_id=payment.pk)
     premium_methods = [(Payment.Method.PAYPAL, "PayPal Sandbox"), (Payment.Method.CARD, "Tarjeta"), (Payment.Method.YAPPY, "Yappy")]
-    plans = [
+    premium_plan_options = [
         ("PREMIUM6", "6.00", "Premium Esencial", "ESENCIAL", ["Insignia Premium en tu perfil", "Preferencias avanzadas", "Recordatorios personalizados"]),
         ("PREMIUM11", "11.00", "Premium Plus 👑", "MÁS BENEFICIOS", ["Todos los beneficios Esencial", "Perfil destacado en exploración", "Mayor visibilidad en el catálogo", "Herramientas adicionales"]),
     ]
-    return render(request,"stage4/premium.html",{"subscription":active,"methods":premium_methods,"plans":plans})
+    return render(request, "stage4/premium.html", {
+        "subscription": active,
+        "methods": premium_methods,
+        "plans": premium_plan_options,
+    })
 
 @login_required
 def premium_cancel(request):
@@ -173,7 +177,7 @@ def _record_approved_payment(payment):
                 "issued_to": payment.user, "amount": payment.amount,
                 "description": f"Suscripción {subscription.get_plan_display()} · 30 días"})
             notify(payment.user, "Premium activado", f"Tu suscripción se activó por 30 días. Ref. {payment.reference}.",
-                   "BILLING", "/cuenta/premium/")
+                   "BILLING", reverse("stage4:premium"))
         elif payment.service_request_id:
             service = payment.service_request
             invoice, created = Invoice.objects.get_or_create(service_request=service, defaults={

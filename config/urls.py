@@ -15,6 +15,8 @@ urlpatterns = [
     path("facturacion/", include("billing.urls")),
     path("notificaciones/", include("notifications.urls")),
     path("cuenta/", include("stage4.urls")),
+    # Compatibilidad con enlaces antiguos compartidos como /etapa4/premium/.
+    path("etapa4/", include(("stage4.urls", "stage4"), namespace="stage4_legacy")),
     path("modulos/", include("fieldservice.urls")),
 ]
 

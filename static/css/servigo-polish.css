@@ -92,3 +92,54 @@ article, .shadow-sm, .shadow-md { box-shadow: var(--sg-shadow); }
   input, select, textarea { max-width: 100%; }
   .sg-logout { min-height: 40px; }
 }
+
+
+/* Premium: semantic surfaces and accessible contrast in both themes. */
+.bg-emerald-50, .bg-green-50 { background-color: var(--sg-primary-soft) !important; }
+.text-emerald-950, .text-green-950 { color: var(--sg-text) !important; }
+.border-emerald-200, .border-green-200 { border-color: var(--sg-border) !important; }
+.bg-amber-100 { background-color: var(--sg-warning-soft) !important; }
+.text-amber-900, .text-amber-800 { color: var(--sg-warning-text) !important; }
+.border-amber-400 { border-color: #c28b2c !important; }
+.bg-slate-900 { background-color: var(--sg-primary) !important; color: var(--sg-primary-text) !important; }
+.bg-slate-900:hover { background-color: var(--sg-primary-hover) !important; }
+.sg-premium-active {
+  background: var(--sg-surface-soft) !important;
+  color: var(--sg-text) !important;
+  border-color: var(--sg-border) !important;
+  box-shadow: var(--sg-shadow);
+}
+.sg-premium-active p, .sg-premium-active strong { color: var(--sg-text) !important; }
+.sg-premium-active .text-sm, .sg-premium-active .text-slate-500 { color: var(--sg-text-secondary) !important; }
+.sg-premium-active button {
+  color: var(--sg-danger) !important;
+  border: 1px solid var(--sg-danger) !important;
+  background: transparent !important;
+}
+.sg-premium-active button:hover {
+  color: #fff !important;
+  background: var(--sg-danger) !important;
+}
+.sg-premium-card {
+  background: var(--sg-surface) !important;
+  color: var(--sg-text) !important;
+  border-color: var(--sg-border) !important;
+}
+.sg-premium-card h2, .sg-premium-card p, .sg-premium-card li,
+.sg-premium-card strong { color: var(--sg-text) !important; }
+.sg-premium-card .text-slate-500,
+.sg-premium-card .text-slate-600,
+.sg-premium-card .text-slate-700 { color: var(--sg-text-secondary) !important; }
+.sg-premium-featured { border-color: #c28b2c !important; }
+.sg-premium-featured-button { background: var(--sg-primary) !important; color: var(--sg-primary-text) !important; }
+.sg-premium-featured-button:hover { background: var(--sg-primary-hover) !important; }
+.payment-choice {
+  display: flex; flex-direction: column; align-items: center; gap: .25rem;
+  padding: .75rem .4rem; border: 1px solid var(--sg-border);
+  border-radius: 14px; background: var(--sg-surface-soft); color: var(--sg-text);
+}
+.payment-choice:has(input:checked) {
+  border-color: var(--sg-primary); background: var(--sg-primary-soft);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--sg-primary) 18%, transparent);
+}
+.payment-choice small { color: var(--sg-text-muted); }
