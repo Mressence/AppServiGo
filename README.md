@@ -1,4 +1,4 @@
-# ServiGo · Proyecto de demostración
+# ServiGo · Final V11
 
 Aplicación web de servicios técnicos y domésticos desarrollada con Django 5.2. Incluye cuentas y perfiles, catálogo, solicitudes, cotizaciones, agenda, técnicos, mapa, chat, reseñas, soporte, tickets, preguntas frecuentes, facturación y pagos de prueba.
 
