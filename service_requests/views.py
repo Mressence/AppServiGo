@@ -138,6 +138,9 @@ def request_detail(request, pk):
         raise PermissionDenied("No tienes permiso para ver esta solicitud.")
 
     quotations = service_request.quotations.all()
+    from fieldservice.models import CustomerEquipment
+    available_equipment = CustomerEquipment.objects.filter(owner=request.user, active=True) if is_owner else CustomerEquipment.objects.none()
+    linked_equipment = service_request.equipment_links.select_related('equipment') if (is_owner or is_assigned) else []
     if request.method == "POST":
         action = request.POST.get("action")
         try:
@@ -210,6 +213,7 @@ def request_detail(request, pk):
     ).order_by("first_name", "username") if is_admin else User.objects.none()
     appointment = getattr(service_request, "appointment", None)
     return render(request, "service_requests/detail.html", {
+        "available_equipment": available_equipment, "linked_equipment": linked_equipment,
         "service_request": service_request, "quotations": quotations,
         "is_owner": is_owner, "is_assigned": is_assigned, "is_admin": is_admin,
         "is_approved_technician": is_tech, "appointment": appointment,
@@ -319,7 +323,7 @@ def appointment_create(request, pk):
 
 @login_required
 def appointment_list(request):
-    if _is_admin(request.user):
+    if request.user.is_superuser:
         appointments = Appointment.objects.select_related("service_request", "technician", "service_request__requester")
     elif _is_approved_technician(request.user):
         appointments = Appointment.objects.filter(technician=request.user).select_related("service_request", "service_request__requester")
@@ -331,7 +335,7 @@ def appointment_list(request):
 @login_required
 def appointment_detail(request, pk):
     appointment = get_object_or_404(Appointment.objects.select_related("service_request", "technician", "service_request__requester"), pk=pk)
-    if not (_is_admin(request.user) or appointment.technician_id == request.user.pk or appointment.service_request.requester_id == request.user.pk):
+    if not (request.user.is_superuser or appointment.technician_id == request.user.pk or appointment.service_request.requester_id == request.user.pk):
         raise PermissionDenied
     return render(request, "service_requests/appointment_detail.html", {"appointment": appointment})
 
@@ -339,7 +343,7 @@ def appointment_detail(request, pk):
 @login_required
 def appointment_reschedule(request, pk):
     appointment = get_object_or_404(Appointment, pk=pk)
-    if not (_is_admin(request.user) or appointment.technician_id == request.user.pk or appointment.service_request.requester_id == request.user.pk):
+    if not (request.user.is_superuser or appointment.technician_id == request.user.pk or appointment.service_request.requester_id == request.user.pk):
         raise PermissionDenied
     if request.method == "POST":
         form = AppointmentForm(request.POST, instance=appointment)
@@ -360,7 +364,7 @@ def appointment_reschedule(request, pk):
 @login_required
 def appointment_cancel(request, pk):
     appointment = get_object_or_404(Appointment, pk=pk)
-    if not (_is_admin(request.user) or appointment.technician_id == request.user.pk or appointment.service_request.requester_id == request.user.pk):
+    if not (request.user.is_superuser or appointment.technician_id == request.user.pk or appointment.service_request.requester_id == request.user.pk):
         raise PermissionDenied
     if request.method == "POST":
         form = CancellationForm(request.POST)

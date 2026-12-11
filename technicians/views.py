@@ -3,7 +3,7 @@ from datetime import datetime, timedelta
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
-from django.db.models import Avg, Count
+from django.db.models import Avg, Count, Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -13,6 +13,7 @@ from service_requests.models import ServiceRequest, TechnicianReview, Appointmen
 from .forms import TechnicianApplicationForm, TechnicianAvailabilityForm, AvailabilityExceptionForm
 from .models import TechnicianProfile, TechnicianAvailability, AvailabilityException
 from .services import available_start_times
+from stage4.models import Subscription, UserPreferences
 
 
 def profile(request):
@@ -66,6 +67,9 @@ def public_profile(request, pk):
     return render(request, "technicians/public_profile.html", {
         "profile": profile, "reviews": reviews,
         "average_rating": summary["average"], "review_count": summary["total"],
+        "profile_photo_url": ("https://cloudinary-proxy.troy8825.workers.dev/dgjv2owk8-ressh.cloudinary.com/dgjv2owk8/image/upload/f_auto/cryolayer/cdn-prod-proxied/663a5c1cc93f6c46570b777e/68ecb384c298400068a33666_how-to-start-plumbing-career-without-experience-2025-p-2000.jpg" if "plom" in str(profile.category or profile.professional_title).lower() else "https://243478440.fs1.hubspotusercontent-na1.net/hubfs/243478440/AI-Generated%20Media/Images/women%20in%20HVAC.png" if any(x in str(profile.category or profile.professional_title).lower() for x in ("aire", "hvac")) else "https://svbdjcklulrkpebwcdqn.supabase.co/storage/v1/object/public/instafix/prophoto/electricial_work_in_bangalore.webp"),
+        "premium_subscription": Subscription.objects.filter(user=profile.user,status="ACTIVE",plan__in=["PREMIUM6","PREMIUM11"]).filter(Q(expires_at__isnull=True)|Q(expires_at__gt=timezone.now())).first(),
+        "public_phone_visible": not UserPreferences.objects.filter(user=profile.user,hide_phone_from_public=True).exists() and UserPreferences.objects.filter(user=profile.user).exists(),
     })
 
 
@@ -105,10 +109,16 @@ def availability_manage(request):
     if request.method == "POST":
         form = TechnicianAvailabilityForm(request.POST, technician=request.user)
         if form.is_valid():
-            slot = form.save(commit=False)
-            slot.technician = request.user
-            slot.save()
-            messages.success(request, "Horario guardado correctamente.")
+            start_time, end_time = form.cleaned_data["start_time"], form.cleaned_data["end_time"]
+            active = form.cleaned_data["active"]
+            created = 0
+            for weekday in form.cleaned_data["weekdays"]:
+                _, was_created = TechnicianAvailability.objects.get_or_create(
+                    technician=request.user, weekday=int(weekday), start_time=start_time,
+                    end_time=end_time, defaults={"active": active},
+                )
+                created += int(was_created)
+            messages.success(request, f"Horario aplicado a {created} día(s) seleccionado(s).")
             return redirect("technicians:availability")
     else:
         form = TechnicianAvailabilityForm(technician=request.user)
@@ -158,7 +168,7 @@ def availability_exception_delete(request, pk):
 
 @login_required
 def technician_calendar(request):
-    if request.user.is_staff or request.user.role == User.Role.ADMINISTRADOR:
+    if request.user.is_superuser:
         appointments = Appointment.objects.select_related("service_request", "technician", "service_request__requester")
     elif request.user.role == User.Role.TECNICO:
         appointments = Appointment.objects.filter(technician=request.user).select_related("service_request", "service_request__requester")
@@ -167,7 +177,6 @@ def technician_calendar(request):
     return render(request, "technicians/calendar.html", {"appointments": appointments, "public_technician": None})
 
 
-@login_required
 @login_required
 def public_technician_calendar(request, pk):
     profile = get_object_or_404(
@@ -297,7 +306,7 @@ def calendar_events(request):
             })
         return JsonResponse(events, safe=False)
 
-    if request.user.is_staff or request.user.role == User.Role.ADMINISTRADOR:
+    if request.user.is_superuser:
         qs = Appointment.objects.select_related("service_request", "technician", "service_request__requester")
     elif request.user.role == User.Role.TECNICO:
         qs = Appointment.objects.filter(technician=request.user).select_related("service_request", "service_request__requester")
@@ -325,7 +334,7 @@ def calendar_events(request):
                 "backgroundColor": "#fed7aa",
                 "borderColor": "#fb923c",
             })
-    elif not (request.user.is_staff or request.user.role == User.Role.ADMINISTRADOR):
+    elif not request.user.is_superuser:
         provisional_qs = ServiceRequest.objects.filter(
             requester=request.user,
             status__in=[
@@ -347,10 +356,12 @@ def calendar_events(request):
                 "borderColor": "#60a5fa",
             })
     for item in qs:
-        if request.user.role == User.Role.TECNICO:
-            title = f"{item.service_request.service_type.name} · {item.service_request.requester.get_full_name() or item.service_request.requester.username}"
+        if request.user.is_superuser:
+            title = f"{item.service_request.service_type.name} · {item.service_request.requester.get_full_name() or item.service_request.requester.username} · {item.technician.get_full_name() or item.technician.username}"
+        elif request.user.role == User.Role.TECNICO:
+            title = f"{item.service_request.service_type.name} · Cliente de tu cita"
         else:
-            title = f"{item.service_request.service_type.name} · {item.get_status_display()}"
+            title = f"{item.service_request.service_type.name} · Horario reservado"
         events.append({"id": item.pk, "title": title, "start": item.start_at.isoformat(),
                        "end": item.end_at.isoformat(), "url": f"/solicitudes/cita/{item.pk}/"})
     return JsonResponse(events, safe=False)

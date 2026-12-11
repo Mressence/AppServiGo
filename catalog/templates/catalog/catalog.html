@@ -87,7 +87,7 @@
               </p>
 
               <h3 class="mt-2 text-xl font-black text-slate-900">
-                {{ technician.user.get_full_name|default:technician.user.username }}
+                {{ technician.user.get_full_name|default:technician.user.username }} {% if technician.user_id in premium_user_ids %}<span title="Suscripción Premium activa" class="text-amber-500">👑</span>{% endif %}{% if technician.user_id in premium_plus_ids %}<span class="ml-1 rounded-full bg-amber-100 px-2 py-1 text-xs text-amber-800">Destacado</span>{% endif %}
               </h3>
             </div>
 
@@ -111,6 +111,7 @@
             {{ technician.description|default:"Este profesional todavía no ha agregado una descripción."|truncatewords:28 }}
           </p>
 
+          <div class="mt-3 text-sm font-semibold text-amber-600">{% if technician.average_rating %}⭐ {{ technician.average_rating|floatformat:1 }}/5 · {{ technician.review_count }} reseña(s){% else %}Sin reseñas todavía{% endif %}</div>
           <div class="mt-5 rounded-xl bg-slate-50 p-3">
             <p class="text-sm text-slate-600">
               <span class="font-bold text-slate-900">Experiencia:</span>

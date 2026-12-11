@@ -30,7 +30,7 @@ class TechnicianProfileAdmin(admin.ModelAdmin):
     readonly_fields = ("created_at", "updated_at", "submitted_at")
     actions = ("approve_selected", "reject_selected")
     fieldsets = (
-        ("Solicitante", {"fields": ("user", "professional_title", "category", "description", "experience", "phone")}),
+        ("Solicitante", {"fields": ("user", "professional_title", "category", "description", "experience", "phone", "latitude", "longitude")}),
         ("Documentos", {"fields": ("identity_document", "professional_document", "additional_document")}),
         ("Revisión", {"fields": ("status", "admin_feedback", "rejection_reason", "submitted_at")}),
         ("Fechas", {"fields": ("created_at", "updated_at")}),

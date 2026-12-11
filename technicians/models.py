@@ -35,6 +35,9 @@ class TechnicianProfile(models.Model):
         ),
     )
 
+    latitude = models.DecimalField("Latitud", max_digits=9, decimal_places=6, null=True, blank=True)
+    longitude = models.DecimalField("Longitud", max_digits=9, decimal_places=6, null=True, blank=True)
+
     description = models.TextField(
         "Descripción profesional",
         blank=True,

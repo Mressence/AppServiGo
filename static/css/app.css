@@ -745,3 +745,111 @@ body[data-color-scheme="dark"] .sg-review-success-rating {
         border-radius: 12px;
     }
 }
+
+
+/* ---------- 12. Contraste semántico en modo oscuro ---------- */
+html[data-theme="dark"] .bg-emerald-50,
+html[data-theme="dark"] .bg-green-50,
+html[data-theme="dark"] .bg-teal-50,
+html[data-theme="dark"] .bg-lime-50 {
+    background-color: #203a2d !important;
+}
+html[data-theme="dark"] .bg-amber-50,
+html[data-theme="dark"] .bg-yellow-50 {
+    background-color: #3b321d !important;
+}
+html[data-theme="dark"] .bg-red-50,
+html[data-theme="dark"] .bg-rose-50 {
+    background-color: #40252a !important;
+}
+html[data-theme="dark"] .bg-blue-50,
+html[data-theme="dark"] .bg-sky-50,
+html[data-theme="dark"] .bg-indigo-50 {
+    background-color: #202f43 !important;
+}
+html[data-theme="dark"] .text-emerald-900,
+html[data-theme="dark"] .text-emerald-800,
+html[data-theme="dark"] .text-green-900,
+html[data-theme="dark"] .text-green-800,
+html[data-theme="dark"] .text-teal-900 {
+    color: #a7f3d0 !important;
+}
+html[data-theme="dark"] .text-amber-900,
+html[data-theme="dark"] .text-amber-800,
+html[data-theme="dark"] .text-yellow-900 {
+    color: #fde68a !important;
+}
+html[data-theme="dark"] .text-red-900,
+html[data-theme="dark"] .text-red-800,
+html[data-theme="dark"] .text-rose-900 {
+    color: #fecdd3 !important;
+}
+html[data-theme="dark"] .text-blue-900,
+html[data-theme="dark"] .text-blue-800,
+html[data-theme="dark"] .text-indigo-900 {
+    color: #bfdbfe !important;
+}
+html[data-theme="dark"] .placeholder-slate-400::placeholder,
+html[data-theme="dark"] .placeholder-gray-400::placeholder {
+    color: var(--sg-text-muted) !important;
+}
+
+/* ---------- ServiGo UI refresh: coherencia visual en todos los módulos ---------- */
+:root {
+    --sg-bg: #f3f7f5;
+    --sg-surface: #ffffff;
+    --sg-surface-soft: #edf5f0;
+    --sg-surface-hover: #e3f0e8;
+    --sg-text: #172b22;
+    --sg-text-secondary: #52685c;
+    --sg-text-muted: #718579;
+    --sg-border: #d9e6dd;
+    --sg-primary: #087f5b;
+    --sg-primary-hover: #066548;
+    --sg-primary-soft: #e1f5eb;
+    --sg-primary-text: #ffffff;
+    --sg-shadow: 0 10px 30px rgba(24, 59, 40, .075);
+}
+html[data-theme="dark"] {
+    --sg-bg: #101914;
+    --sg-surface: #19251e;
+    --sg-surface-soft: #202f26;
+    --sg-surface-hover: #293c30;
+    --sg-text: #edf6ef;
+    --sg-text-secondary: #c0d1c5;
+    --sg-text-muted: #9cafa2;
+    --sg-border: #34483a;
+    --sg-primary: #43c891;
+    --sg-primary-hover: #63dba8;
+    --sg-primary-soft: #203f30;
+    --sg-primary-text: #092519;
+    --sg-shadow: 0 12px 34px rgba(0, 0, 0, .23);
+}
+body { background: var(--sg-bg) !important; color: var(--sg-text) !important; }
+main { min-height: calc(100vh - 150px); }
+.sg-navbar { position: sticky; top: 0; z-index: 50; border-color: var(--sg-border); background: color-mix(in srgb, var(--sg-surface) 91%, transparent); backdrop-filter: blur(18px); }
+.sg-brand { letter-spacing: -.06em; }
+.sg-nav-trigger { transition: background .18s ease, border-color .18s ease, transform .18s ease; }
+.sg-nav-trigger:hover { transform: translateY(-1px); }
+.sg-nav-menu { backdrop-filter: blur(18px); }
+.sg-support-fab { background: linear-gradient(135deg, #0a9067, #075b46); box-shadow: 0 12px 30px rgba(8, 127, 91, .28); }
+.sg-button, .sg-button-primary, button[type="submit"] { transition: transform .16s ease, box-shadow .16s ease, background .16s ease; }
+.sg-button:hover, button[type="submit"]:hover { transform: translateY(-1px); }
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), textarea, select { border: 1px solid var(--sg-border); background: var(--sg-surface); color: var(--sg-text); box-shadow: 0 1px 2px rgba(20, 45, 30, .025); }
+input:focus, textarea:focus, select:focus { border-color: var(--sg-primary) !important; box-shadow: 0 0 0 4px var(--sg-focus) !important; outline: 0 !important; }
+/* Suaviza las superficies Tailwind más repetidas sin alterar su estructura ni lógica. */
+.bg-white { background-color: var(--sg-surface); }
+.rounded-xl, .rounded-2xl, .rounded-3xl { border-radius: 1rem; }
+.shadow-sm { box-shadow: 0 5px 18px rgba(22, 54, 36, .055); }
+.shadow-lg { box-shadow: 0 14px 36px rgba(22, 54, 36, .10); }
+.servigo-message { border-radius: 14px; }
+@media (max-width: 680px) {
+    main { overflow-x: clip; }
+    .sg-navbar > div { gap: .4rem; padding-inline: .65rem; }
+    .sg-nav-trigger { min-height: 38px; }
+    .sg-nav-menu { max-width: calc(100vw - 1.25rem); }
+    .sg-support-fab { right: .75rem; bottom: .75rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}

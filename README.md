@@ -1,229 +1,102 @@
-# ServiGo!! — V3
+# ServiGo · Proyecto de demostración
 
-Aplicación web desarrollada con Django para conectar clientes con profesionales, facilitar la contratación de servicios y ofrecer un espacio comunitario para compartir preguntas y consejos sobre mantenimiento, reparaciones y mejoras del hogar.
+Aplicación web de servicios técnicos y domésticos desarrollada con Django 5.2. Incluye cuentas y perfiles, catálogo, solicitudes, cotizaciones, agenda, técnicos, mapa, chat, reseñas, soporte, tickets, preguntas frecuentes, facturación y pagos de prueba.
 
-La aplicación utiliza SQLite para la persistencia de datos y una interfaz web con Tailwind CSS.
+## Requisitos
 
-## Funcionalidades
+- Python 3.11 o superior (recomendado: Python 3.12).
+- `pip` y entorno virtual.
+- Conexión a Internet para cargar Tailwind CDN, MapLibre GL JS, el estilo Liberty de OpenFreeMap y sus recursos cartográficos.
+- Para el arranque HTTPS local: `cert.crt` y `cert.key` incluidos. El certificado es de desarrollo y el navegador puede mostrar una advertencia.
 
-### Cuentas y perfiles
-- Registro de usuarios e inicio y cierre de sesión.
-- Perfil personal con nombre, correo electrónico, teléfono, dirección y fotografía.
-- Cambio de contraseña.
-- Roles de usuario, técnico y administrador.
+## Instalación en Windows
 
-### Técnicos profesionales
-- Solicitud para convertirse en técnico.
-- Envío de documentos PDF e imágenes.
-- Revisión administrativa de las solicitudes.
-- Estados de revisión, aprobación y rechazo.
-- Retroalimentación para corregir y reenviar solicitudes.
-- Restricción de las funciones profesionales hasta obtener la aprobación.
-
-### Catálogo de servicios
-- Exploración de los servicios disponibles.
-- Búsqueda por texto.
-- Filtros por categoría.
-- Consulta de perfiles de técnicos aprobados.
-
-### Solicitudes y cotizaciones
-- Creación de solicitudes con descripción, dirección y fecha preferida.
-- Adjuntos y evidencias de la solicitud.
-- Envío de cotizaciones por técnicos aprobados.
-- Revisión y aceptación de cotizaciones por parte del cliente.
-- Asignación del técnico seleccionado.
-- Seguimiento del estado del servicio.
-- Reseñas y calificaciones de técnicos después de completar un servicio.
-
-### Comunidad ServiGo!!
-- Publicaciones organizadas por categorías.
-- Búsqueda y filtrado de publicaciones.
-- Creación de preguntas y consejos por parte de los usuarios.
-- Respuestas a las publicaciones.
-- Votos para identificar contenido útil.
-- Reportes de contenido que requiere revisión.
-- Moderación de publicaciones, respuestas y reportes.
-- Publicaciones iniciales de demostración identificadas como tales.
-
-Las publicaciones y respuestas nuevas pueden quedar pendientes de aprobación antes de hacerse visibles, según las reglas de moderación implementadas.
-
-### Administración
-- Gestión de usuarios y roles.
-- Revisión de solicitudes para convertirse en técnico.
-- Gestión de servicios y solicitudes.
-- Administración y moderación de la comunidad.
-
-## Tecnologías
-
-- Python
-- Django 5.2
-- SQLite
-- Pillow
-- HTML y Tailwind CSS
-
-## Requisitos previos
-
-- Python compatible con Django 5.2.
-- pip.
-- Git, si se desea clonar el repositorio.
-
-## Instalación limpia en Windows PowerShell
-
-Desde la carpeta del proyecto que contiene `manage.py`, ejecuta:
+Abre PowerShell dentro de la carpeta `AppServiGo` y ejecuta:
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
-```
-
-Aplica las migraciones del proyecto:
-
-```powershell
+pip install -r requirements.txt
 python manage.py migrate
+python manage.py check
 ```
 
-Crea una cuenta de administrador:
+Configura `.env` a partir de `.env.example`. No publiques secretos, `.env` ni `cert.key`.
+
+Para iniciar con HTTPS local:
 
 ```powershell
-python manage.py createsuperuser
+python manage.py runserver_plus 127.0.0.1:8000 --cert-file cert.crt --key-file cert.key
 ```
 
-Comprueba la configuración e inicia el servidor:
+También puedes ejecutar `INICIAR_SERVIGO_HTTP_HTTPS.bat`. Abre `https://127.0.0.1:8000/`.
+
+## Mapa de técnicos
+
+- El mapa utiliza **MapLibre GL JS** y el estilo **Liberty de OpenFreeMap** (`https://tiles.openfreemap.org/styles/liberty`).
+- No requiere Google Maps, token, API Key, cuenta de facturación ni suscripción.
+- Cada técnico aprobado y activo aparece con un pin que abre su perfil público.
+- Se respetan las coordenadas válidas guardadas en el perfil. Si el técnico no tiene coordenadas, se asigna una posición aproximada de demostración en David, Chiriquí, identificada como tal en la ficha del pin.
+- Las posiciones de demostración no son seguimiento GPS ni ubicación real. Para mostrar la posición real, el técnico debe registrar sus coordenadas desde un flujo autorizado.
+- El mapa necesita Internet para descargar el estilo, las fuentes y los mosaicos. El uso del servicio público está sujeto a las políticas y límites del proveedor.
+
+## Datos de demostración y aprobación de técnicos
+
+La pantalla de Operaciones muestra solicitudes reales pendientes de revisión. Un perfil con estado **Pendiente** no aparece en el catálogo ni en el mapa: esto es intencional para no publicar técnicos que todavía no han sido verificados. La aprobación manual exige asignar una categoría activa y tener cargados el documento de identidad y la certificación.
+
+Para poblar la demostración con técnicos ficticios que ya quedan **Aprobados**, con coordenadas aproximadas en David, agendas, servicios completados, reseñas y preguntas frecuentes, ejecuta desde esta carpeta (donde está `manage.py`):
+
+```powershell
+python manage.py seed_stage4
+```
+
+El comando crea cuentas reservadas `tecnico_demo1` a `tecnico_demo12` y `cliente_demo1` a `cliente_demo3`; solo ajusta el rol de esas cuentas demo y no aprueba ni modifica solicitudes de técnicos reales. Conserva las contraseñas de cuentas existentes. Solo las cuentas demo creadas por primera vez reciben la contraseña inicial `DemoServiGo!2026`; cámbiala antes de compartir el entorno. Los datos creados son ficticios y deben identificarse como demostración.
+
+## Apariencia y temas
+
+La hoja `static/css/servigo-polish.css` unifica colores, superficies, contraste, botones, formularios, tarjetas y estados en modo claro y oscuro. La preferencia de tema del usuario sigue siendo respetada. La pantalla de Operaciones separa visualmente aprobar y solicitar correcciones y explica por qué los perfiles pendientes no se publican.
+
+## Funcionalidades
+
+- Registro, autenticación, perfiles y roles de usuario, técnico, administrador y desarrollador.
+- Catálogo por categorías, solicitudes, cotizaciones, agenda y disponibilidad.
+- Perfiles públicos de técnicos, mapa con pines y reseñas.
+- Chat privado entre cliente y técnico según el estado de la solicitud.
+- Centro de ayuda, preguntas frecuentes, tickets, adjuntos y contador del tiempo estimado para cierre automático.
+- Panel de operaciones para revisión de técnicos y soporte.
+- Preferencias de tema, notificaciones y accesibilidad.
+- Facturas PDF y planes Premium de demostración.
+- PayPal Sandbox; los flujos locales de tarjeta/Yappy son simulaciones y no capturan pagos reales.
+
+## Tickets y soporte
+
+Los tickets se cierran automáticamente después de 72 horas sin actividad. Al abrir un ticket se muestra el tiempo restante estimado. Para cerrar tickets vencidos por tarea programada:
+
+```powershell
+python manage.py close_stale_tickets
+```
+
+En un servidor real programa el comando periódicamente mediante el Programador de tareas de Windows o cron.
+
+## Verificación
 
 ```powershell
 python manage.py check
-python manage.py runserver
+python manage.py showmigrations
+python manage.py test
 ```
 
-Abre la aplicación en:
+Prueba manualmente: acceso y cierre de sesión, navegación móvil, mapa y pines, perfil de técnico, solicitud/cotización, chat, reseña, ticket y adjunto, contador de cierre, operaciones administrativas y facturas. Para PayPal utiliza únicamente credenciales Sandbox.
 
-- Inicio: http://127.0.0.1:8000/
-- Catálogo: http://127.0.0.1:8000/catalog/
-- Comunidad: http://127.0.0.1:8000/comunidad/
-- Solicitudes: http://127.0.0.1:8000/solicitudes/
-- Administración: http://127.0.0.1:8000/admin/
+## Estructura y archivos de dependencias
 
-## Instalación en un entorno existente
+- `README.md`: esta guía única del proyecto.
+- `requirements.txt`: manifiesto único de dependencias Python.
+- `db.sqlite3` y `media/`: datos y archivos de trabajo incluidos en esta copia; haz una copia de seguridad antes de reemplazarlos.
 
-Si ya tienes una instalación con datos, activa el entorno virtual correspondiente e instala las dependencias:
+No elimines `db.sqlite3`, `media/` ni las migraciones para actualizar la aplicación. Ejecuta `python manage.py migrate` después de actualizar el código.
 
-```powershell
-python -m pip install -r requirements.txt
-python manage.py check
-python manage.py makemigrations
-python manage.py migrate
-```
+## Seguridad y producción
 
-Antes de actualizar, realiza una copia de seguridad de `db.sqlite3`, `media/` y de los archivos de migración relevantes.
-
-No elimines la base de datos ni las migraciones existentes para resolver errores. Revisa primero el estado de las migraciones.
-
-## Preparar la comunidad
-
-La aplicación incluye un comando para crear categorías y publicaciones iniciales de demostración:
-
-```powershell
-python manage.py seed_community
-```
-
-Ejecuta este comando después de aplicar las migraciones y crear al menos una cuenta administradora.
-
-El comando puede ejecutarse nuevamente para comprobar si existen publicaciones iniciales; las publicaciones que ya existen no deberían duplicarse.
-
-## URLs principales
-
-| Ruta | Función |
-|---|---|
-| `/` | Página de inicio |
-| `/accounts/registro/` | Registro |
-| `/accounts/login/` | Inicio de sesión |
-| `/accounts/perfil/` | Perfil personal |
-| `/accounts/cambiar-password/` | Cambio de contraseña |
-| `/technicians/solicitud/` | Solicitud para ser técnico |
-| `/technicians/solicitud/estado/` | Estado de la solicitud técnica |
-| `/catalog/` | Catálogo de servicios |
-| `/solicitudes/` | Listado de solicitudes |
-| `/solicitudes/nueva/` | Crear una solicitud de servicio |
-| `/comunidad/` | Comunidad ServiGo!! |
-| `/comunidad/nueva/` | Crear una publicación |
-| `/comunidad/moderacion/` | Moderación de la comunidad |
-| `/admin/` | Administración de Django |
-
-Las rutas pueden variar si se modifican las configuraciones de URL del proyecto.
-
-## Flujo de los servicios
-
-1. Una persona se registra con el rol de usuario.
-2. Desde su perfil puede solicitar convertirse en técnico.
-3. La solicitud técnica pasa por revisión administrativa.
-4. Los técnicos aprobados pueden acceder a las funciones profesionales disponibles.
-5. El cliente crea una solicitud de servicio y proporciona la información necesaria.
-6. Los técnicos aprobados presentan sus cotizaciones.
-7. El cliente selecciona una cotización y se asigna el técnico correspondiente.
-8. El servicio avanza por los estados permitidos hasta su finalización.
-9. El cliente puede calificar al técnico una vez completado el servicio.
-
-## Flujo de la comunidad
-
-1. Los usuarios consultan las publicaciones aprobadas.
-2. Los usuarios autenticados pueden crear publicaciones y responder.
-3. Las publicaciones y respuestas nuevas se someten a revisión cuando así lo establece la aplicación.
-4. Los usuarios pueden votar por contenido útil y reportar publicaciones.
-5. Los moderadores revisan el contenido pendiente y los reportes.
-6. Las publicaciones iniciales de demostración se identifican mediante el campo `is_seed`.
-
-## Archivos y almacenamiento
-
-- `db.sqlite3`: base de datos local de desarrollo.
-- `media/`: archivos subidos por los usuarios.
-- `static/`: recursos estáticos del proyecto, si corresponde.
-- `requirements.txt`: dependencias de Python.
-- `manage.py`: herramienta de administración de Django.
-
-Las carpetas de migraciones de cada aplicación deben conservarse en el repositorio.
-
-## Seguridad y despliegue
-
-La configuración local está destinada al desarrollo y las pruebas.
-
-Antes de publicar la aplicación en internet:
-
-- Configura `DEBUG = False`.
-- Establece `ALLOWED_HOSTS` y `CSRF_TRUSTED_ORIGINS` según el dominio utilizado.
-- Guarda `SECRET_KEY` y otras credenciales en variables de entorno.
-- Configura HTTPS y un servidor de despliegue adecuado.
-- Revisa los permisos de acceso a documentos, evidencias y fotografías.
-- Configura almacenamiento persistente y copias de seguridad.
-- No publiques bases de datos con información personal ni documentos privados.
-
-El servidor de desarrollo de Django no debe utilizarse como servidor de producción.
-
-## Estado del proyecto
-
-ServiGo!! V3 integra cuentas, perfiles profesionales, catálogo de servicios, solicitudes individuales, cotizaciones, agenda, disponibilidad, cancelaciones, trazabilidad, notificaciones y facturación PDF, además de la comunidad con herramientas de moderación.
-
-## ServiGo V3 — agenda, disponibilidad y notificaciones
-
-La versión V3 conserva las aplicaciones existentes y añade:
-
-- Solicitudes vinculadas a un único técnico seleccionado por el cliente.
-- Calendario público de disponibilidad del técnico; los días libres aparecen en verde y las citas ocupadas se muestran sin exponer datos de otros clientes.
-- Selección de fecha y horario desde el calendario público del técnico. El cliente pasa directamente al formulario para explicar el trabajo y enviar la solicitud al profesional elegido. En el formulario general, los horarios también se cargan al elegir técnico y fecha.
-- Los horarios seleccionados se muestran como reservas provisionales en naranja mientras se cotiza; las citas confirmadas se muestran como ocupadas. No se exponen los datos de otros clientes.
-- Horarios semanales, bloqueos por ausencias y validación de conflictos tanto al solicitar como al aceptar/programar una cita.
-- Al aceptar una cotización con fecha y hora solicitadas, la cita se crea automáticamente. Si todavía no hay fecha, el cliente puede abrir el calendario del mismo técnico desde el detalle del servicio y seleccionar el día.
-- Citas, confirmación, reprogramación, cancelación con motivo e historial de cambios.
-- Notificaciones separadas para cliente y técnico sobre solicitudes, cotizaciones, aceptación, citas, reprogramaciones, cancelaciones y estados del trabajo.
-- El calendario personal muestra tanto las citas como las solicitudes con un horario provisional, para que cliente y técnico puedan seguir el proceso.
-- Facturas PDF generadas en memoria al pulsar descargar mediante ReportLab. El archivo PDF no se guarda en `media/`.
-
-### Migraciones nuevas
-
-- `technicians/0005_availability.py`
-- `service_requests/0003_appointments_requested_times_history.py`
-- `billing/0001_initial.py`
-- `notifications/0001_initial.py`
-
-Instala las dependencias y aplica las migraciones con `pip install -r requirements.txt` y `python manage.py migrate`.
+Esta entrega está preparada para pruebas locales. Antes de producción configura `DJANGO_DEBUG=0`, una clave secreta segura, hosts permitidos, HTTPS con certificado válido, almacenamiento y copias de seguridad, correo, políticas de privacidad y credenciales reales protegidas. No uses cuentas de demostración ni pagos Sandbox en producción. Las facturas de prueba no son comprobantes fiscales autorizados.

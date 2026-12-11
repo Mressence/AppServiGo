@@ -14,11 +14,21 @@
   <form method="post" enctype="multipart/form-data" class="space-y-5 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
     {% csrf_token %}
     {% if form.non_field_errors %}<div class="rounded-xl bg-red-50 p-4 text-sm text-red-700">{{ form.non_field_errors }}</div>{% endif %}
-    <div><label class="mb-2 block font-semibold">{{ form.technician.label }}</label>{{ form.technician }}{% for e in form.technician.errors %}<p class="mt-1 text-sm text-red-600">{{ e }}</p>{% endfor %}</div>
+    {% if selected_technician %}
+      <input type="hidden" name="technician" value="{{ selected_technician.pk }}">
+      <div class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+        <p class="text-xs font-bold uppercase tracking-wider text-emerald-800">Profesional seleccionado</p>
+        <p class="mt-1 text-lg font-black text-emerald-950">{{ selected_technician.get_full_name|default:selected_technician.username }}</p>
+        <p class="text-sm text-emerald-800">{{ selected_technician.technician_profile.category|default:selected_technician.technician_profile.professional_title }}</p>
+        {% for e in form.technician.errors %}<p class="mt-1 text-sm text-red-600">{{ e }}</p>{% endfor %}
+      </div>
+    {% else %}
+      <div><label class="mb-2 block font-semibold">{{ form.technician.label }}</label>{{ form.technician }}{% for e in form.technician.errors %}<p class="mt-1 text-sm text-red-600">{{ e }}</p>{% endfor %}</div>
+    {% endif %}
     <div><label class="mb-2 block font-semibold">{{ form.service_type.label }}</label>{{ form.service_type }}{% for e in form.service_type.errors %}<p class="mt-1 text-sm text-red-600">{{ e }}</p>{% endfor %}</div>
     <div><label class="mb-2 block font-semibold">{{ form.description.label }}</label>{{ form.description }}{% for e in form.description.errors %}<p class="mt-1 text-sm text-red-600">{{ e }}</p>{% endfor %}</div>
     <div><label class="mb-2 block font-semibold">{{ form.address.label }}</label>{{ form.address }}{% for e in form.address.errors %}<p class="mt-1 text-sm text-red-600">{{ e }}</p>{% endfor %}</div>
-    <div><label class="mb-2 block font-semibold">{{ form.preferred_date.label }}</label>{{ form.preferred_date }}{% for e in form.preferred_date.errors %}<p class="mt-1 text-sm text-red-600">{{ e }}</p>{% endfor %}</div>
+    {% if calendar_flow %}{{ form.preferred_date.as_hidden }}{% else %}<div><label class="mb-2 block font-semibold">{{ form.preferred_date.label }}</label>{{ form.preferred_date }}{% for e in form.preferred_date.errors %}<p class="mt-1 text-sm text-red-600">{{ e }}</p>{% endfor %}</div>{% endif %}
     {% if not calendar_flow %}
       <div id="dynamic-schedule" class="hidden rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
         <h2 class="font-bold text-emerald-900">Horario para tu cita</h2>

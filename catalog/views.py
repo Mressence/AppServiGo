@@ -1,10 +1,12 @@
 
-from django.db.models import Q
+from django.db.models import Q, Case, When, Value, IntegerField, Avg, Count
 from django.shortcuts import render
+from django.utils import timezone
 
 from .models import Category, ServiceType
 from technicians.models import TechnicianProfile
 from accounts.models import User
+from stage4.models import Subscription
 
 
 def catalog(request):
@@ -23,7 +25,7 @@ def catalog(request):
         category__active=True,
         user__is_active=True,
         user__role=User.Role.TECNICO,
-    ).select_related("user", "category").distinct()
+    ).select_related("user", "category").annotate(average_rating=Avg("user__received_technician_reviews__rating"), review_count=Count("user__received_technician_reviews",distinct=True)).distinct()
 
     if query:
         services = services.filter(
@@ -44,6 +46,11 @@ def catalog(request):
         services = services.filter(category_id=int(category_id))
         technicians = technicians.filter(category_id=int(category_id))
 
+    premium_ids = list(Subscription.objects.filter(status="ACTIVE", plan__in=["PREMIUM6","PREMIUM11"]).values_list("user_id", flat=True).distinct())
+    premium_plus_ids = list(Subscription.objects.filter(status="ACTIVE", plan="PREMIUM11").filter(Q(expires_at__isnull=True)|Q(expires_at__gt=timezone.now())).values_list("user_id", flat=True).distinct())
+    premium_ids = list(Subscription.objects.filter(status="ACTIVE", plan__in=["PREMIUM6","PREMIUM11"]).filter(Q(expires_at__isnull=True)|Q(expires_at__gt=timezone.now())).values_list("user_id", flat=True).distinct())
+    technicians = technicians.annotate(premium_order=Case(When(user_id__in=premium_plus_ids,then=Value(0)),default=Value(1),output_field=IntegerField())).order_by("premium_order","user__first_name")
+
     return render(request, "catalog/catalog.html", {
         "categories": categories,
         "active_categories": categories,
@@ -51,4 +58,6 @@ def catalog(request):
         "technicians": technicians,
         "query": query,
         "selected_category": category_id,
+        "premium_user_ids": premium_ids,
+        "premium_plus_ids": premium_plus_ids,
     })

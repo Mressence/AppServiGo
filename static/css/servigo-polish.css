@@ -1,0 +1,145 @@
+/* ServiGo visual system: consistent surfaces, contrast and actions in both themes. */
+:root {
+  --sg-bg: #f4f7f5 !important;
+  --sg-surface: #ffffff !important;
+  --sg-surface-soft: #edf3ef !important;
+  --sg-surface-hover: #e4eee8 !important;
+  --sg-text: #183128 !important;
+  --sg-text-secondary: #53685e !important;
+  --sg-text-muted: #71847a !important;
+  --sg-border: #d8e4dc !important;
+  --sg-primary: #087f5b !important;
+  --sg-primary-hover: #06684b !important;
+  --sg-primary-soft: #e1f3e9 !important;
+  --sg-primary-text: #ffffff !important;
+  --sg-danger: #b83245 !important;
+  --sg-danger-hover: #98283a !important;
+  --sg-danger-soft: #fbe9ec !important;
+  --sg-warning-soft: #fff3d6 !important;
+  --sg-warning-text: #77520b !important;
+  --sg-success-soft: #e2f4e9 !important;
+  --sg-success-text: #17633f !important;
+  --sg-shadow: 0 12px 32px rgba(25, 55, 39, .08) !important;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --sg-bg: #142019 !important;
+  --sg-surface: #202e26 !important;
+  --sg-surface-soft: #293a30 !important;
+  --sg-surface-hover: #33483a !important;
+  --sg-text: #f0f6f1 !important;
+  --sg-text-secondary: #c4d2c8 !important;
+  --sg-text-muted: #a2b4a8 !important;
+  --sg-border: #405448 !important;
+  --sg-primary: #43c995 !important;
+  --sg-primary-hover: #61d9a8 !important;
+  --sg-primary-soft: #244b39 !important;
+  --sg-primary-text: #10271c !important;
+  --sg-danger: #f07b89 !important;
+  --sg-danger-hover: #ff9aa4 !important;
+  --sg-danger-soft: #4b2d34 !important;
+  --sg-warning-soft: #514323 !important;
+  --sg-warning-text: #ffe3a0 !important;
+  --sg-success-soft: #244b39 !important;
+  --sg-success-text: #a4ebc0 !important;
+  --sg-shadow: 0 16px 38px rgba(0, 0, 0, .24) !important;
+}
+html, body { background: var(--sg-bg) !important; color: var(--sg-text) !important; }
+body { line-height: 1.62; }
+main { min-height: 62vh; }
+/* Common Tailwind surfaces are mapped to the same theme tokens. */
+.bg-white { background-color: var(--sg-surface) !important; }
+.bg-slate-50, .bg-gray-50 { background-color: var(--sg-bg) !important; }
+.bg-slate-100, .bg-gray-100 { background-color: var(--sg-surface-soft) !important; }
+.text-slate-900, .text-slate-800, .text-gray-900, .text-gray-800 { color: var(--sg-text) !important; }
+.text-slate-700, .text-slate-600, .text-gray-700, .text-gray-600 { color: var(--sg-text-secondary) !important; }
+.text-slate-500, .text-slate-400, .text-gray-500 { color: var(--sg-text-muted) !important; }
+.border-slate-100, .border-slate-200, .border-slate-300, .border-gray-100, .border-gray-200 { border-color: var(--sg-border) !important; }
+.bg-emerald-700, .bg-emerald-800, .bg-green-700 { background: var(--sg-primary) !important; color: var(--sg-primary-text) !important; }
+.bg-emerald-700:hover, .bg-emerald-800:hover, .bg-green-700:hover { background: var(--sg-primary-hover) !important; }
+.text-emerald-700, .text-emerald-800, .text-green-700 { color: var(--sg-primary) !important; }
+.bg-rose-600, .bg-red-600 { background: var(--sg-danger) !important; color: #fff !important; }
+.bg-rose-600:hover, .bg-red-600:hover { background: var(--sg-danger-hover) !important; }
+/* Inputs: readable placeholders, focus rings and matching surfaces. */
+input:not([type=checkbox]):not([type=radio]):not([type=file]), select, textarea {
+  background: var(--sg-surface) !important; color: var(--sg-text) !important;
+  border: 1px solid var(--sg-border) !important; border-radius: 12px !important;
+  min-height: 44px; box-shadow: none;
+}
+input::placeholder, textarea::placeholder { color: var(--sg-text-muted) !important; opacity: 1; }
+input:focus, select:focus, textarea:focus { border-color: var(--sg-primary) !important; outline: 3px solid color-mix(in srgb, var(--sg-primary) 22%, transparent) !important; outline-offset: 1px; }
+option { background: var(--sg-surface); color: var(--sg-text); }
+/* Harmonize all action buttons, including older utility-class buttons. */
+button, a.sg-button, .sg-button { border-radius: 12px; font-weight: 750; transition: background .18s ease, color .18s ease, border-color .18s ease, transform .18s ease, box-shadow .18s ease; }
+button:hover, a.sg-button:hover, .sg-button:hover { transform: translateY(-1px); }
+.sg-logout { background: linear-gradient(135deg,#c94b60,#a92f46) !important; color: #fff !important; border: 1px solid #d66b7c !important; box-shadow: 0 5px 15px rgba(169,47,70,.22); }
+.sg-logout:hover { background: linear-gradient(135deg,#b83c53,#8f263b) !important; color:#fff !important; }
+:root[data-theme="dark"] .sg-logout { background: linear-gradient(135deg,#b94a60,#96364b) !important; color:#fff !important; }
+/* Status chips keep accessible contrast in both themes. */
+.bg-amber-100 { background: var(--sg-warning-soft) !important; }
+.text-amber-900, .text-amber-800 { color: var(--sg-warning-text) !important; }
+.bg-green-100, .bg-emerald-100 { background: var(--sg-success-soft) !important; }
+.text-green-800, .text-emerald-800 { color: var(--sg-success-text) !important; }
+/* Cards and panels */
+article, .shadow-sm, .shadow-md { box-shadow: var(--sg-shadow); }
+.rounded-3xl, .rounded-2xl { border-radius: 20px; }
+.sg-navbar { background: color-mix(in srgb, var(--sg-surface) 94%, transparent) !important; border-color: var(--sg-border) !important; }
+.sg-support-fab { background: linear-gradient(135deg,#0a9870,#087253) !important; color:#fff !important; }
+:root[data-theme="dark"] .sg-support-fab { background: linear-gradient(135deg,#36bd8b,#16805d) !important; color:#09251a !important; }
+@media (max-width: 680px) {
+  main { overflow-x: clip; }
+  .max-w-6xl, .max-w-7xl { max-width: 100%; }
+  input, select, textarea { max-width: 100%; }
+  .sg-logout { min-height: 40px; }
+}
+
+
+/* Premium: semantic surfaces and accessible contrast in both themes. */
+.bg-emerald-50, .bg-green-50 { background-color: var(--sg-primary-soft) !important; }
+.text-emerald-950, .text-green-950 { color: var(--sg-text) !important; }
+.border-emerald-200, .border-green-200 { border-color: var(--sg-border) !important; }
+.bg-amber-100 { background-color: var(--sg-warning-soft) !important; }
+.text-amber-900, .text-amber-800 { color: var(--sg-warning-text) !important; }
+.border-amber-400 { border-color: #c28b2c !important; }
+.bg-slate-900 { background-color: var(--sg-primary) !important; color: var(--sg-primary-text) !important; }
+.bg-slate-900:hover { background-color: var(--sg-primary-hover) !important; }
+.sg-premium-active {
+  background: var(--sg-surface-soft) !important;
+  color: var(--sg-text) !important;
+  border-color: var(--sg-border) !important;
+  box-shadow: var(--sg-shadow);
+}
+.sg-premium-active p, .sg-premium-active strong { color: var(--sg-text) !important; }
+.sg-premium-active .text-sm, .sg-premium-active .text-slate-500 { color: var(--sg-text-secondary) !important; }
+.sg-premium-active button {
+  color: var(--sg-danger) !important;
+  border: 1px solid var(--sg-danger) !important;
+  background: transparent !important;
+}
+.sg-premium-active button:hover {
+  color: #fff !important;
+  background: var(--sg-danger) !important;
+}
+.sg-premium-card {
+  background: var(--sg-surface) !important;
+  color: var(--sg-text) !important;
+  border-color: var(--sg-border) !important;
+}
+.sg-premium-card h2, .sg-premium-card p, .sg-premium-card li,
+.sg-premium-card strong { color: var(--sg-text) !important; }
+.sg-premium-card .text-slate-500,
+.sg-premium-card .text-slate-600,
+.sg-premium-card .text-slate-700 { color: var(--sg-text-secondary) !important; }
+.sg-premium-featured { border-color: #c28b2c !important; }
+.sg-premium-featured-button { background: var(--sg-primary) !important; color: var(--sg-primary-text) !important; }
+.sg-premium-featured-button:hover { background: var(--sg-primary-hover) !important; }
+.payment-choice {
+  display: flex; flex-direction: column; align-items: center; gap: .25rem;
+  padding: .75rem .4rem; border: 1px solid var(--sg-border);
+  border-radius: 14px; background: var(--sg-surface-soft); color: var(--sg-text);
+}
+.payment-choice:has(input:checked) {
+  border-color: var(--sg-primary); background: var(--sg-primary-soft);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--sg-primary) 18%, transparent);
+}
+.payment-choice small { color: var(--sg-text-muted); }

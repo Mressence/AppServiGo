@@ -7,7 +7,8 @@ from service_requests.models import ServiceRequest
 
 class Invoice(models.Model):
     """Datos mínimos de factura; el archivo PDF se genera al descargar y no se almacena."""
-    service_request = models.OneToOneField(ServiceRequest, on_delete=models.PROTECT, related_name="invoice")
+    service_request = models.OneToOneField(ServiceRequest, on_delete=models.PROTECT, related_name="invoice", null=True, blank=True)
+    payment = models.OneToOneField("stage4.Payment", on_delete=models.PROTECT, related_name="invoice", null=True, blank=True)
     invoice_number = models.CharField(max_length=30, unique=True, blank=True)
     issued_to = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="invoices")
     amount = models.DecimalField(max_digits=10, decimal_places=2)
