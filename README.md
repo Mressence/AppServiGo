@@ -41,15 +41,21 @@ También puedes ejecutar `INICIAR_SERVIGO_HTTP_HTTPS.bat`. Abre `https://127.0.0
 - Las posiciones de demostración no son seguimiento GPS ni ubicación real. Para mostrar la posición real, el técnico debe registrar sus coordenadas desde un flujo autorizado.
 - El mapa necesita Internet para descargar el estilo, las fuentes y los mosaicos. El uso del servicio público está sujeto a las políticas y límites del proveedor.
 
-## Datos de demostración
+## Datos de demostración y aprobación de técnicos
 
-Para crear o completar perfiles ficticios, agendas, servicios completados, reseñas y preguntas frecuentes sin duplicar los registros de demostración:
+La pantalla de Operaciones muestra solicitudes reales pendientes de revisión. Un perfil con estado **Pendiente** no aparece en el catálogo ni en el mapa: esto es intencional para no publicar técnicos que todavía no han sido verificados. La aprobación manual exige asignar una categoría activa y tener cargados el documento de identidad y la certificación.
+
+Para poblar la demostración con técnicos ficticios que ya quedan **Aprobados**, con coordenadas aproximadas en David, agendas, servicios completados, reseñas y preguntas frecuentes, ejecuta desde esta carpeta (donde está `manage.py`):
 
 ```powershell
 python manage.py seed_stage4
 ```
 
-El comando conserva las cuentas existentes y no cambia sus contraseñas. Solo las cuentas demo creadas por primera vez reciben la contraseña inicial `DemoServiGo!2026`; cámbiala antes de compartir el entorno. Los datos creados son ficticios y deben identificarse como demostración.
+El comando crea cuentas reservadas `tecnico_demo1` a `tecnico_demo12` y `cliente_demo1` a `cliente_demo3`; solo ajusta el rol de esas cuentas demo y no aprueba ni modifica solicitudes de técnicos reales. Conserva las contraseñas de cuentas existentes. Solo las cuentas demo creadas por primera vez reciben la contraseña inicial `DemoServiGo!2026`; cámbiala antes de compartir el entorno. Los datos creados son ficticios y deben identificarse como demostración.
+
+## Apariencia y temas
+
+La hoja `static/css/servigo-polish.css` unifica colores, superficies, contraste, botones, formularios, tarjetas y estados en modo claro y oscuro. La preferencia de tema del usuario sigue siendo respetada. La pantalla de Operaciones separa visualmente aprobar y solicitar correcciones y explica por qué los perfiles pendientes no se publican.
 
 ## Funcionalidades
 

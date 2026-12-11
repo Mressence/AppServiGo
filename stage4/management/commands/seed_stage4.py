@@ -83,7 +83,11 @@ class Command(BaseCommand):
             )
             if created_user:
                 user.set_password("DemoServiGo!2026")
-                user.save(update_fields=["password"])
+            # Estas cuentas tienen un prefijo reservado para la demo; asegurar el rol correcto
+            # no modifica usuarios reales ni sus contraseñas.
+            if user.role != User.Role.TECNICO:
+                user.role = User.Role.TECNICO
+            user.save(update_fields=["password", "role"] if created_user else ["role"])
             profile, created_profile = TechnicianProfile.objects.get_or_create(
                 user=user,
                 defaults={"professional_title": title, "category": category, "description": f"Perfil ficticio de demostración para {category_name} en David y alrededores, Chiriquí.", "experience": experience, "status": TechnicianProfile.Status.APROBADO, "latitude": lat, "longitude": lng},

@@ -1,2 +1,95 @@
-{% extends "base.html" %}{% block title %}Operaciones · ServiGo{% endblock %}{% block content %}<section class="mx-auto max-w-6xl px-4 py-9"><p class="text-xs font-bold uppercase tracking-widest text-emerald-700">Administración interna</p><h1 class="mt-2 text-3xl font-black">Solicitudes de técnicos</h1><p class="mt-2 text-slate-500">Revisa documentos, especialidad y datos antes de aprobar o devolver una solicitud.</p><div class="mt-6 space-y-4">{% for a in pending_apps %}<article class="rounded-3xl border bg-white p-6 shadow-sm"><div class="flex flex-wrap items-start justify-between gap-4"><div><h2 class="text-xl font-black">{{ a.user.get_full_name|default:a.user.username }}</h2><p class="text-sm text-slate-500">{{ a.professional_title }} · {{ a.category|default:'Categoría por asignar' }}</p><p class="mt-2 text-sm">{{ a.user.email }} · {{ a.phone|default:a.user.phone }}</p><p class="mt-2 text-sm text-slate-600">Experiencia: {{ a.experience }} años</p><p class="mt-2 max-w-3xl whitespace-pre-line text-sm">{{ a.description }}</p></div><span class="rounded-full bg-amber-100 px-3 py-1 text-sm font-bold text-amber-900">Pendiente</span></div><div class="mt-4 flex flex-wrap gap-3 text-sm">{% if a.identity_document %}<a class="font-bold text-emerald-700" href="{{ a.identity_document.url }}" target="_blank">Documento de identidad</a>{% endif %}{% if a.professional_document %}<a class="font-bold text-emerald-700" href="{{ a.professional_document.url }}" target="_blank">Certificación</a>{% endif %}{% if a.additional_document %}<a class="font-bold text-emerald-700" href="{{ a.additional_document.url }}" target="_blank">Documento adicional</a>{% endif %}</div><div class="mt-5 flex flex-wrap gap-3"><form method="post" class="flex flex-wrap items-center gap-2">{% csrf_token %}<input type="hidden" name="profile_id" value="{{ a.pk }}"><input type="hidden" name="action" value="approve"><select name="category_id" required class="rounded-xl border border-slate-200 bg-white px-3 py-2"><option value="">Asignar categoría antes de aprobar</option>{% for category in categories %}<option value="{{ category.pk }}" {% if a.category_id == category.pk %}selected{% endif %}>{{ category.name }}</option>{% endfor %}</select><button class="rounded-xl bg-emerald-700 px-4 py-2 font-bold text-white">Aprobar y asignar</button></form><form method="post" class="flex flex-wrap gap-2">{% csrf_token %}<input type="hidden" name="profile_id" value="{{ a.pk }}"><input type="hidden" name="action" value="reject"><input name="reason" placeholder="Qué debe corregir" class="rounded-xl border px-3 py-2"><button class="rounded-xl border px-4 py-2 font-bold">Solicitar correcciones</button></form></div></article>{% empty %}<p class="rounded-2xl border bg-white p-6 text-slate-500">No hay solicitudes pendientes.</p>{% endfor %}</div>
-{% if can_assign_admin %}<section class="mt-10 rounded-3xl border bg-white p-6"><h2 class="text-xl font-black">Designar administrador</h2><p class="mt-1 text-sm text-slate-500">Disponible únicamente para el superusuario. No permite elevar cuentas de desarrollador ni superusuario.</p><form method="post" class="mt-4 flex flex-wrap gap-3">{% csrf_token %}<input type="hidden" name="action" value="assign_admin"><select name="user_id" required class="min-w-64 rounded-xl border p-3"><option value="">Seleccionar usuario</option>{% for u in admin_candidates %}<option value="{{ u.pk }}">{{ u.username }} · {{ u.email }}</option>{% endfor %}</select><button class="rounded-xl bg-slate-900 px-5 py-3 font-bold text-white">Asignar rol administrador</button></form></section>{% endif %}</section>{% endblock %}
+{% extends "base.html" %}
+{% block title %}Operaciones · ServiGo{% endblock %}
+{% block content %}
+<section class="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+  <div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <p class="text-xs font-extrabold uppercase tracking-[.18em] text-emerald-700">Administración interna</p>
+      <h1 class="mt-2 text-3xl font-black tracking-tight sm:text-4xl">Solicitudes de técnicos</h1>
+      <p class="mt-2 max-w-2xl text-slate-600">Revisa los perfiles enviados y aprueba únicamente a quienes hayan completado la documentación requerida.</p>
+    </div>
+    <a href="{% url 'stage4:dashboard' %}" class="sg-button sg-button-secondary">← Volver al panel</a>
+  </div>
+
+  <div class="mt-6 grid gap-3 sm:grid-cols-2">
+    <div class="rounded-2xl border bg-white p-5 shadow-sm">
+      <p class="text-sm font-semibold text-slate-500">Solicitudes por revisar</p>
+      <p class="mt-1 text-3xl font-black">{{ pending_apps|length }}</p>
+      <p class="mt-1 text-sm text-slate-500">Perfiles que todavía no pueden mostrarse en el catálogo.</p>
+    </div>
+    <div class="rounded-2xl border bg-white p-5 shadow-sm">
+      <p class="text-sm font-semibold text-slate-500">Técnicos aprobados</p>
+      <p class="mt-1 text-3xl font-black">{{ approved_technicians_count }}</p>
+      <p class="mt-1 text-sm text-slate-500">Perfiles habilitados para aparecer en Explorar y en el mapa.</p>
+    </div>
+  </div>
+
+  <aside class="mt-5 rounded-2xl border p-5" style="background:var(--sg-primary-soft);border-color:var(--sg-border)">
+    <div class="flex items-start gap-3">
+      <span class="text-2xl" aria-hidden="true">💡</span>
+      <div>
+        <h2 class="font-extrabold">¿Por qué un técnico no aparece en el mapa?</h2>
+        <p class="mt-1 text-sm" style="color:var(--sg-text-secondary)">Solo aparecen perfiles con estado <strong>Aprobado</strong> y cuenta activa. Los perfiles <strong>Pendientes</strong> necesitan revisión. Para poblar el sitio con perfiles ficticios de prueba, ejecuta <code>python manage.py seed_stage4</code> desde la carpeta donde está <code>manage.py</code>. Este comando crea técnicos demo aprobados y ubicaciones aproximadas en David, Chiriquí; no aprueba solicitudes reales.</p>
+      </div>
+    </div>
+  </aside>
+
+  <div class="mt-7 space-y-5">
+    {% for a in pending_apps %}
+      <article class="rounded-3xl border bg-white p-5 shadow-sm sm:p-7">
+        <div class="flex flex-wrap items-start justify-between gap-4">
+          <div class="min-w-0">
+            <h2 class="text-xl font-black">{{ a.user.get_full_name|default:a.user.username }}</h2>
+            <p class="mt-1 text-sm text-slate-600">{{ a.professional_title }} · {{ a.category|default:'Categoría por asignar' }}</p>
+            <p class="mt-2 break-words text-sm">{{ a.user.email }}{% if a.phone or a.user.phone %} · {{ a.phone|default:a.user.phone }}{% endif %}</p>
+            <p class="mt-2 text-sm text-slate-600">Experiencia: {{ a.experience }} años</p>
+            {% if a.description %}<p class="mt-3 max-w-3xl whitespace-pre-line text-sm text-slate-600">{{ a.description }}</p>{% endif %}
+          </div>
+          <span class="inline-flex shrink-0 items-center rounded-full px-3 py-1.5 text-xs font-extrabold" style="background:var(--sg-warning-soft);color:var(--sg-warning-text)">● Pendiente</span>
+        </div>
+
+        <div class="mt-5 flex flex-wrap gap-2 text-sm">
+          {% if a.identity_document %}<a class="sg-button sg-button-secondary sg-button-sm" href="{{ a.identity_document.url }}" target="_blank" rel="noopener">Ver documento de identidad ↗</a>{% endif %}
+          {% if a.professional_document %}<a class="sg-button sg-button-secondary sg-button-sm" href="{{ a.professional_document.url }}" target="_blank" rel="noopener">Ver certificación ↗</a>{% endif %}
+          {% if a.additional_document %}<a class="sg-button sg-button-secondary sg-button-sm" href="{{ a.additional_document.url }}" target="_blank" rel="noopener">Ver documento adicional ↗</a>{% endif %}
+          {% if not a.identity_document or not a.professional_document %}<span class="self-center text-xs font-semibold" style="color:var(--sg-warning-text)">Falta documentación obligatoria para aprobar.</span>{% endif %}
+        </div>
+
+        <div class="mt-6 grid gap-4 border-t pt-5 lg:grid-cols-2" style="border-color:var(--sg-border)">
+          <form method="post" class="flex flex-col items-stretch gap-2 rounded-2xl p-4" style="background:var(--sg-surface-soft)">
+            {% csrf_token %}<input type="hidden" name="profile_id" value="{{ a.pk }}"><input type="hidden" name="action" value="approve">
+            <label class="text-sm font-bold" for="category-{{ a.pk }}">1. Asignar especialidad</label>
+            <select id="category-{{ a.pk }}" name="category_id" required class="w-full px-3 py-3">
+              <option value="">Selecciona una categoría</option>
+              {% for category in categories %}<option value="{{ category.pk }}" {% if a.category_id == category.pk %}selected{% endif %}>{{ category.name }}</option>{% endfor %}
+            </select>
+            <button class="sg-button sg-button-primary mt-1 w-full" type="submit" {% if not a.identity_document or not a.professional_document %}title="Faltan documentos obligatorios"{% endif %}>Aprobar y habilitar técnico</button>
+            <p class="text-xs text-slate-500">Al aprobarlo, su perfil podrá aparecer en Explorar y en el mapa.</p>
+          </form>
+          <form method="post" class="flex flex-col items-stretch gap-2 rounded-2xl p-4" style="background:var(--sg-surface-soft)">
+            {% csrf_token %}<input type="hidden" name="profile_id" value="{{ a.pk }}"><input type="hidden" name="action" value="reject">
+            <label class="text-sm font-bold" for="reason-{{ a.pk }}">2. Solicitar correcciones</label>
+            <input id="reason-{{ a.pk }}" name="reason" maxlength="1000" placeholder="Explica qué información debe corregir" class="w-full px-3 py-3">
+            <button class="sg-button sg-button-secondary mt-1 w-full" type="submit">Devolver para correcciones</button>
+            <p class="text-xs text-slate-500">El técnico recibirá el motivo indicado para completar su solicitud.</p>
+          </form>
+        </div>
+      </article>
+    {% empty %}
+      <div class="rounded-3xl border bg-white p-8 text-center shadow-sm sm:p-12">
+        <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl text-3xl" style="background:var(--sg-primary-soft)">🧑‍🔧</div>
+        <h2 class="mt-4 text-xl font-black">No hay solicitudes pendientes</h2>
+        <p class="mx-auto mt-2 max-w-xl text-sm text-slate-600">Eso está bien: no hay perfiles esperando revisión. Si quieres mostrar técnicos ficticios en la demostración, ejecuta <code>python manage.py seed_stage4</code>. Se crearán cuentas demo aprobadas sin modificar las cuentas reales.</p>
+      </div>
+    {% endfor %}
+  </div>
+
+  {% if can_assign_admin %}
+    <section class="mt-10 rounded-3xl border bg-white p-6 shadow-sm">
+      <h2 class="text-xl font-black">Designar administrador</h2>
+      <p class="mt-1 text-sm text-slate-600">Disponible únicamente para el superusuario. No permite elevar cuentas de desarrollador ni superusuario.</p>
+      <form method="post" class="mt-4 flex flex-wrap gap-3">{% csrf_token %}<input type="hidden" name="action" value="assign_admin"><select name="user_id" required class="min-w-64 flex-1 px-3 py-3"><option value="">Seleccionar usuario</option>{% for u in admin_candidates %}<option value="{{ u.pk }}">{{ u.username }} · {{ u.email }}</option>{% endfor %}</select><button class="sg-button sg-button-primary" type="submit">Asignar rol administrador</button></form>
+    </section>
+  {% endif %}
+</section>
+{% endblock %}

@@ -399,7 +399,7 @@ def admin_operations(request):
         return redirect("stage4:operations")
     candidates = User.objects.filter(is_active=True, role=User.Role.USUARIO).order_by("username") if request.user.is_superuser else User.objects.none()
     categories = Category.objects.filter(active=True).order_by("name")
-    return render(request, "stage4/operations.html", {"pending_apps": pending, "admin_candidates": candidates, "can_assign_admin": request.user.is_superuser, "categories": categories})
+    return render(request, "stage4/operations.html", {"pending_apps": pending, "admin_candidates": candidates, "can_assign_admin": request.user.is_superuser, "categories": categories, "approved_technicians_count": TechnicianProfile.objects.filter(status=TechnicianProfile.Status.APROBADO, user__is_active=True).count()})
 
 @login_required
 def technician_map(request):
@@ -440,7 +440,7 @@ def technician_map(request):
         })
     import json
     return render(request, "stage4/map.html", {
-        "technicians": qs, "markers_json": json.dumps(markers, ensure_ascii=False),
+        "technicians": qs, "markers_json": markers,
         "map_marker_count": len(markers),
     })
 

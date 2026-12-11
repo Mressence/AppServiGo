@@ -35,8 +35,19 @@
   };
   if (!window.maplibregl) { showMapMessage("No se pudo cargar MapLibre. Comprueba tu conexión a Internet y recarga la página."); return; }
   let technicians = [];
-  try { technicians = JSON.parse(dataElement?.textContent || "[]"); if (!Array.isArray(technicians)) technicians = []; }
-  catch (error) { showMapMessage("No se pudieron leer las ubicaciones de los técnicos."); }
+  try {
+    const rawData = dataElement?.textContent || "[]";
+    let parsedData = JSON.parse(rawData);
+    // Compatibilidad defensiva con respuestas antiguas que llegaban doblemente serializadas.
+    if (typeof parsedData === "string") parsedData = JSON.parse(parsedData);
+    technicians = Array.isArray(parsedData) ? parsedData : [];
+    if (!technicians.length) {
+      showMapMessage("No hay técnicos aprobados con ubicación disponible. Revisa Operaciones o ejecuta los datos de demostración.");
+    }
+  } catch (error) {
+    technicians = [];
+    showMapMessage("No se pudieron leer las ubicaciones de los técnicos. Recarga la página o revisa los datos del servidor.");
+  }
 
   // OpenFreeMap Liberty es un estilo público, sin token ni API Key.
   const map = new maplibregl.Map({
