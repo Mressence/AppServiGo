@@ -13,6 +13,7 @@ from django.urls import reverse
 from django.http import HttpResponseBadRequest, FileResponse
 import requests
 from accounts.models import User
+from catalog.models import Category
 from technicians.models import TechnicianProfile
 from service_requests.models import ServiceRequest, Quotation, TechnicianReview
 from notifications.services import notify
@@ -57,6 +58,7 @@ def preferences(request):
         pref.service_reminders=request.POST.get("service_reminders") == "on"
         pref.hide_phone_from_public=request.POST.get("hide_phone_from_public") == "on"
         pref.preferred_contact=request.POST.get("preferred_contact") if request.POST.get("preferred_contact") in ("CHAT","EMAIL","PHONE") else "CHAT"
+        pref.preferred_payment_method=request.POST.get("preferred_payment_method") if request.POST.get("preferred_payment_method") in ("PAYPAL","CARD","YAPPY","CASH") else "PAYPAL"
         pref.save()
         messages.success(request,"Preferencias guardadas. Se aplicarán a tu experiencia.")
         return redirect("stage4:preferences")
@@ -79,6 +81,21 @@ def premium(request):
         ("PREMIUM11", "11.00", "Premium Plus 👑", "MÁS BENEFICIOS", ["Todos los beneficios Esencial", "Perfil destacado en exploración", "Mayor visibilidad en el catálogo", "Herramientas adicionales"]),
     ]
     return render(request,"stage4/premium.html",{"subscription":active,"methods":premium_methods,"plans":plans})
+
+@login_required
+def premium_cancel(request):
+    if request.method != "POST":
+        raise PermissionDenied
+    active = Subscription.objects.filter(user=request.user, status=Subscription.Status.ACTIVE, plan__in=["PREMIUM6", "PREMIUM11"]).first()
+    if active:
+        active.status = Subscription.Status.CANCELLED
+        active.auto_renew = False
+        active.save(update_fields=["status", "auto_renew"])
+        messages.success(request, "Tu suscripción Premium fue cancelada. No se generarán nuevos cobros.")
+    else:
+        messages.info(request, "No tienes una suscripción Premium activa.")
+    return redirect("stage4:premium")
+
 
 @login_required
 def payment(request, request_id):
@@ -156,7 +173,7 @@ def _record_approved_payment(payment):
                 "issued_to": payment.user, "amount": payment.amount,
                 "description": f"Suscripción {subscription.get_plan_display()} · 30 días"})
             notify(payment.user, "Premium activado", f"Tu suscripción se activó por 30 días. Ref. {payment.reference}.",
-                   "BILLING", "/etapa4/premium/")
+                   "BILLING", "/cuenta/premium/")
         elif payment.service_request_id:
             service = payment.service_request
             invoice, created = Invoice.objects.get_or_create(service_request=service, defaults={
@@ -272,53 +289,133 @@ def chat(request, request_id):
         else:
             msg=ChatMessage.objects.create(service_request=sr,sender=request.user,body=body,attachment=file)
             recipient=sr.assigned_technician if request.user.pk==sr.requester_id else sr.requester
-            notify(recipient,"Nuevo mensaje del servicio",f"Hay un nuevo mensaje en la solicitud #{sr.pk}.","GENERAL",f"/etapa4/chat/solicitud/{sr.pk}/")
+            notify(recipient,"Nuevo mensaje del servicio",f"Hay un nuevo mensaje en la solicitud #{sr.pk}.","GENERAL",f"/cuenta/chat/solicitud/{sr.pk}/")
             messages.success(request,"Mensaje enviado.")
         return redirect("stage4:chat",request_id=sr.pk)
     return render(request,"stage4/chat.html",{"service_request":sr,"chat_messages":sr.stage4_chat_messages.select_related("sender"),"chat_open":allowed})
 
 @login_required
 def support(request):
-    tickets=SupportTicket.objects.all() if staff_or_admin(request.user) else SupportTicket.objects.filter(user=request.user)
-    if request.method=="POST":
-        subject=request.POST.get("subject","").strip()
-        body=request.POST.get("body","").strip()
-        if subject and body:
-            t=SupportTicket.objects.create(user=request.user,subject=subject[:150])
-            SupportMessage.objects.create(ticket=t,sender=request.user,body=body[:3000])
-            for staff in User.objects.filter(is_staff=True):
-                notify(staff,"Nuevo ticket de soporte",f"Ticket #{t.pk}: {t.subject}.","GENERAL",f"/etapa4/soporte/{t.pk}/")
-            return redirect("stage4:support_ticket",pk=t.pk)
-        messages.error(request,"Completa asunto y mensaje.")
-    faqs=FAQ.objects.filter(active=True)
-    return render(request,"stage4/support.html",{"tickets":tickets,"faqs":faqs})
+    from django.core.validators import validate_image_file_extension
+    from django.core.exceptions import ValidationError
+    from datetime import timedelta
+    tickets = SupportTicket.objects.all() if staff_or_admin(request.user) else SupportTicket.objects.filter(user=request.user)
+    if request.method == "POST":
+        subject = request.POST.get("subject", "").strip()
+        body = request.POST.get("body", "").strip()
+        attachment = request.FILES.get("attachment")
+        if not subject or not body:
+            messages.error(request, "Completa el asunto y el mensaje inicial.")
+        elif attachment and (attachment.size > 20 * 1024 * 1024 or (attachment.content_type not in ("image/jpeg", "image/png", "image/webp") or not attachment.name.lower().endswith((".jpg", ".jpeg", ".png", ".webp")))):
+            messages.error(request, "La evidencia debe ser JPG, PNG o WEBP y pesar máximo 20 MB.")
+        else:
+            ticket = SupportTicket.objects.create(user=request.user, subject=subject[:150])
+            SupportMessage.objects.create(ticket=ticket, sender=request.user, body=body[:3000], attachment=attachment)
+            for staff in User.objects.filter(Q(is_staff=True) | Q(is_superuser=True) | Q(role=User.Role.ADMINISTRADOR)).distinct():
+                notify(staff, "Nuevo ticket de soporte", f"Ticket #{ticket.pk}: {ticket.subject}.", "GENERAL", f"/cuenta/soporte/{ticket.pk}/")
+            return redirect("stage4:support_ticket", pk=ticket.pk)
+    faqs = FAQ.objects.filter(active=True)
+    return render(request, "stage4/support.html", {"tickets": tickets, "faqs": faqs})
 
 @login_required
-def support_ticket(request,pk):
-    ticket=get_object_or_404(SupportTicket,pk=pk)
-    if ticket.user_id!=request.user.pk and not staff_or_admin(request.user): raise PermissionDenied
-    if request.method=="POST" and ticket.status!="CLOSED":
-        body=request.POST.get("body","").strip()
-        if body:
-            SupportMessage.objects.create(ticket=ticket,sender=request.user,body=body[:3000])
-            if staff_or_admin(request.user):
-                notify(ticket.user,"Respuesta de soporte",f"Se respondió a tu ticket #{ticket.pk}.","GENERAL",f"/etapa4/soporte/{ticket.pk}/")
-                if ticket.status=="OPEN": ticket.status="IN_PROGRESS"; ticket.save()
+def support_ticket(request, pk):
+    from datetime import timedelta
+    from django.db.models import Max
+    ticket = get_object_or_404(SupportTicket, pk=pk)
+    if ticket.user_id != request.user.pk and not staff_or_admin(request.user):
+        raise PermissionDenied
+    last_staff_reply = ticket.messages.filter(sender__in=User.objects.filter(Q(is_staff=True) | Q(is_superuser=True) | Q(role__in=[User.Role.ADMINISTRADOR, User.Role.DESARROLLADOR]))).order_by("-created_at").first()
+    last_message = ticket.messages.order_by("-created_at").first()
+    # Cierre automático al cumplirse 72 h desde la última actividad.
+    if ticket.status != "CLOSED" and last_message and last_message.created_at <= timezone.now() - timedelta(days=3):
+        ticket.status = "CLOSED"; ticket.closed_at = timezone.now(); ticket.save(update_fields=["status", "closed_at", "updated_at"])
+    if request.method == "POST" and ticket.status != "CLOSED":
+        body = request.POST.get("body", "").strip()
+        attachment = request.FILES.get("attachment")
+        is_staff = staff_or_admin(request.user)
+        # Conversación por turnos: el cliente responde solo después de la respuesta administrativa.
+        if not is_staff and (not last_staff_reply or (last_message and last_message.sender_id != last_staff_reply.sender_id)):
+            messages.error(request, "Podrás responder cuando soporte haya contestado tu último mensaje.")
+        elif not body and not attachment:
+            messages.error(request, "Escribe un mensaje o adjunta una evidencia.")
+        elif attachment and (attachment.size > 20 * 1024 * 1024 or (attachment.content_type not in ("image/jpeg", "image/png", "image/webp") or not attachment.name.lower().endswith((".jpg", ".jpeg", ".png", ".webp")))):
+            messages.error(request, "La evidencia debe ser JPG, PNG o WEBP y pesar máximo 20 MB.")
+        else:
+            SupportMessage.objects.create(ticket=ticket, sender=request.user, body=body[:3000], attachment=attachment)
+            ticket.status = "IN_PROGRESS" if is_staff else "OPEN"
+            ticket.save(update_fields=["status", "updated_at"])
+            recipients = [ticket.user] if is_staff else list(User.objects.filter(Q(is_staff=True) | Q(is_superuser=True) | Q(role=User.Role.ADMINISTRADOR)).distinct())
+            for recipient in recipients:
+                notify(recipient, "Actualización de soporte", f"Ticket #{ticket.pk} recibió una respuesta.", "GENERAL", f"/cuenta/soporte/{ticket.pk}/")
+        return redirect("stage4:support_ticket", pk=pk)
+    return render(request, "stage4/support_ticket.html", {"ticket": ticket, "thread": ticket.messages.select_related("sender"), "can_reply": ticket.status != "CLOSED" and (staff_or_admin(request.user) or (last_staff_reply and last_message and last_message.sender_id == last_staff_reply.sender_id))})
+
+@login_required
+def admin_operations(request):
+    if not staff_or_admin(request.user):
+        raise PermissionDenied
+    pending = TechnicianProfile.objects.filter(status=TechnicianProfile.Status.PENDIENTE).select_related("user", "category").order_by("submitted_at")
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action == "assign_admin":
+            if not request.user.is_superuser:
+                raise PermissionDenied("Solo el superusuario puede designar administradores.")
+            target = get_object_or_404(User, pk=request.POST.get("user_id"))
+            if target.is_superuser or target.role == User.Role.DESARROLLADOR:
+                messages.error(request, "No puedes modificar una cuenta de rango superior.")
             else:
-                for staff in User.objects.filter(is_staff=True):
-                    notify(staff,"Nueva respuesta en soporte",f"Ticket #{ticket.pk} recibió un mensaje.","GENERAL",f"/etapa4/soporte/{ticket.pk}/")
-        return redirect("stage4:support_ticket",pk=pk)
-    return render(request,"stage4/support_ticket.html",{"ticket":ticket,"thread":ticket.messages.select_related("sender")})
+                target.role = User.Role.ADMINISTRADOR
+                target.is_staff = True
+                target.is_superuser = False
+                target.save(update_fields=["role", "is_staff", "is_superuser"])
+                messages.success(request, f"{target.username} ahora es administrador y puede acceder al panel administrativo con permisos limitados.")
+        else:
+            profile = get_object_or_404(TechnicianProfile, pk=request.POST.get("profile_id"), status=TechnicianProfile.Status.PENDIENTE)
+            if action == "approve":
+                category = get_object_or_404(Category, pk=request.POST.get("category_id"), active=True)
+                if not profile.identity_document or not profile.professional_document:
+                    messages.error(request, "No se puede aprobar: faltan el documento de identidad o la certificación.")
+                    return redirect("stage4:operations")
+                profile.category = category
+                profile.status = TechnicianProfile.Status.APROBADO
+                profile.admin_feedback = f"Solicitud aprobada en la categoría {category.name}. Ya puedes acceder a las herramientas de técnico."
+                profile.rejection_reason = ""
+                profile.save(update_fields=["category", "status", "admin_feedback", "rejection_reason", "updated_at"])
+                profile.user.role = User.Role.TECNICO
+                profile.user.save(update_fields=["role"])
+                messages.success(request, f"{profile.user} fue aprobado en {category.name}.")
+            elif action == "reject":
+                profile.status = TechnicianProfile.Status.RECHAZADO
+                profile.rejection_reason = request.POST.get("reason", "Requiere información adicional")[:1000]
+                messages.info(request, "Se devolvió la solicitud para correcciones.")
+            profile.save()
+        return redirect("stage4:operations")
+    candidates = User.objects.filter(is_active=True, role=User.Role.USUARIO).order_by("username") if request.user.is_superuser else User.objects.none()
+    categories = Category.objects.filter(active=True).order_by("name")
+    return render(request, "stage4/operations.html", {"pending_apps": pending, "admin_candidates": candidates, "can_assign_admin": request.user.is_superuser, "categories": categories})
 
 @login_required
 def technician_map(request):
-    qs=TechnicianProfile.objects.filter(status="APROBADO",user__is_active=True,category__active=True,latitude__gte=7.0,latitude__lte=9.8,longitude__gte=-83.2,longitude__lte=-77.0).exclude(latitude__isnull=True).exclude(longitude__isnull=True).select_related("user","category")
-    markers = [{"lat": float(t.latitude), "lng": float(t.longitude),
-                "name": t.user.get_full_name() or t.user.username,
-                "specialty": str(t.category or t.professional_title),
-                "url": reverse("technicians:public_profile", args=[t.pk])} for t in qs]
+    qs=list(TechnicianProfile.objects.filter(status="APROBADO", user__is_active=True).filter(Q(category__active=True) | Q(category__isnull=True)).select_related("user","category").order_by("user__first_name","user__username"))
+    # Coordenadas ficticias de demostración distribuidas en David y corregimientos cercanos (Chiriquí).
+    demo_points=[(8.4270,-82.4300),(8.4380,-82.4240),(8.4160,-82.4380),(8.4480,-82.4450),(8.4050,-82.4100),(8.4620,-82.4200),(8.3900,-82.4550),(8.4750,-82.4380),(8.4300,-82.4700),(8.4000,-82.3900)]
+    markers=[]
+    for index,t in enumerate(qs):
+        lat=float(t.latitude) if t.latitude is not None else demo_points[index % len(demo_points)][0]
+        lng=float(t.longitude) if t.longitude is not None else demo_points[index % len(demo_points)][1]
+        if not (8.30 <= lat <= 8.60 and -82.60 <= lng <= -82.30):
+            lat,lng=demo_points[index % len(demo_points)]
+        specialty=str(t.category or t.professional_title).lower()
+        photo=("https://cloudinary-proxy.troy8825.workers.dev/dgjv2owk8-ressh.cloudinary.com/dgjv2owk8/image/upload/f_auto/cryolayer/cdn-prod-proxied/663a5c1cc93f6c46570b777e/68ecb384c298400068a33666_how-to-start-plumbing-career-without-experience-2025-p-2000.jpg" if "plom" in specialty else
+               "https://243478440.fs1.hubspotusercontent-na1.net/hubfs/243478440/AI-Generated%20Media/Images/women%20in%20HVAC.png" if "aire" in specialty or "hvac" in specialty else
+               "https://svbdjcklulrkpebwcdqn.supabase.co/storage/v1/object/public/instafix/prophoto/electricial_work_in_bangalore.webp")
+        markers.append({"lat":lat,"lng":lng,"name":t.user.get_full_name() or t.user.username,
+            "specialty":str(t.category or t.professional_title),"photo":photo,"url":reverse("technicians:public_profile",args=[t.pk])})
     import json
-    return render(request,"stage4/map.html",{"technicians":qs,"markers_json":json.dumps(markers)})
+    return render(request,"stage4/map.html",{
+        "technicians": qs,
+        "markers_json": json.dumps(markers, ensure_ascii=False),
+    })
 
 @login_required
 def help_faq(request):

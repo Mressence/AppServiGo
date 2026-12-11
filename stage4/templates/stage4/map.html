@@ -1,10 +1,83 @@
-{% extends "base.html" %}{% load static %}{% block title %}Mapa de profesionales · ServiGo{% endblock %}{% block content %}
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-<section class="mx-auto max-w-7xl px-4 py-8"><header class="mb-6 flex items-center gap-4"><img src="{% static 'images/servigo-mark.png' %}" alt="" class="h-14 w-14"><div><p class="font-bold text-emerald-700">UBICACIONES PROFESIONALES</p><h1 class="text-3xl font-black">Técnicos en el mapa</h1><p class="mt-1 text-sm text-slate-500">Pines en las ubicaciones aproximadas registradas por cada técnico. No representan seguimiento en tiempo real.</p></div></header>
-<div class="overflow-hidden rounded-3xl border bg-white shadow-sm"><div id="technician-map" class="h-[440px] w-full" role="application" aria-label="Mapa de ubicaciones de técnicos"></div></div>
-<div class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{% for t in technicians %}<article class="rounded-2xl border bg-white p-5 shadow-sm"><div class="flex items-start gap-3"><span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-xl">📍</span><div class="min-w-0"><h2 class="font-bold">{{ t.user.get_full_name|default:t.user.username }}</h2><p class="text-sm text-slate-500">{{ t.category }} · {{ t.professional_title }}</p><p class="mt-1 text-xs text-slate-400">{{ t.latitude }}, {{ t.longitude }}</p></div></div><a class="mt-4 inline-flex rounded-xl bg-emerald-700 px-3 py-2 text-sm font-bold text-white" href="{% url 'technicians:public_profile' t.pk %}">Ver perfil profesional</a></article>{% empty %}<p class="rounded-2xl border bg-white p-6 text-slate-500">Todavía no hay técnicos aprobados con coordenadas registradas. Para que aparezcan, registra latitud y longitud aproximadas en su perfil desde administración.</p>{% endfor %}</div></section>
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Mapa de técnicos | ServiGo{% endblock %}
+{% block content %}
+<link href="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.css" rel="stylesheet">
+<style>
+.sg-map-page{width:min(1200px,100% - 2rem);margin:0 auto;padding:clamp(1.35rem,3vw,2.5rem) 0 3.5rem;color:var(--sg-text)}
+.sg-map-heading{display:flex;align-items:center;gap:1rem;margin-bottom:1.35rem}.sg-map-heading img{width:58px;height:58px;padding:.35rem;border-radius:17px;background:var(--sg-primary-soft);box-shadow:0 8px 22px color-mix(in srgb,var(--sg-primary) 12%,transparent)}
+.sg-map-eyebrow{margin:0;color:var(--sg-primary);font-size:.72rem;font-weight:850;letter-spacing:.14em;text-transform:uppercase}.sg-map-heading h1{margin:.12rem 0;font-size:clamp(1.8rem,4vw,2.55rem);font-weight:900;letter-spacing:-.045em;line-height:1.15}.sg-map-subtitle{margin:.35rem 0 0;color:var(--sg-text-secondary);font-size:.95rem}
+.sg-map-shell{overflow:hidden;border:1px solid var(--sg-border);border-radius:24px;background:var(--sg-surface);box-shadow:var(--sg-shadow)}#technician-map{height:clamp(390px,62vh,650px);width:100%;background:#e8f0e9}.sg-map-caption{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:.7rem;padding:.9rem 1.1rem;color:var(--sg-text-secondary);font-size:.8rem}.sg-map-count{padding:.38rem .75rem;border-radius:999px;background:var(--sg-primary-soft);color:var(--sg-primary);font-weight:850;white-space:nowrap}
+.sg-map-section-title{margin:1.8rem 0 .8rem;font-size:1.2rem;font-weight:850;letter-spacing:-.02em;color:var(--sg-text)}.sg-tech-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:1rem}.sg-tech-card{display:flex;gap:1rem;align-items:center;min-width:0;padding:1rem;border:1px solid var(--sg-border);border-radius:19px;background:var(--sg-surface);color:var(--sg-text);box-shadow:var(--sg-shadow);transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}.sg-tech-card:hover{transform:translateY(-3px);border-color:var(--sg-primary);box-shadow:0 14px 32px color-mix(in srgb,var(--sg-primary) 12%,transparent)}.sg-tech-card img{width:78px;height:78px;flex:0 0 78px;object-fit:cover;border-radius:16px;background:var(--sg-surface-soft)}.sg-tech-card h2{margin:0;color:var(--sg-text);font-size:1rem;font-weight:850}.sg-tech-card p{margin:.25rem 0 .65rem;color:var(--sg-text-secondary);font-size:.87rem}.sg-tech-profile{display:inline-flex;padding:.5rem .85rem;border-radius:11px;background:var(--sg-primary);color:var(--sg-primary-text);font-size:.82rem;font-weight:800;text-decoration:none}.sg-tech-profile:hover{background:var(--sg-primary-hover);color:var(--sg-primary-text)}.sg-map-empty{padding:1.3rem;border:1px dashed var(--sg-border);border-radius:16px;background:var(--sg-surface);color:var(--sg-text-secondary)}
+.maplibregl-ctrl-group{overflow:hidden;border:1px solid #d8e3dc!important;border-radius:12px!important;box-shadow:0 4px 16px #183d2b20!important}.maplibregl-ctrl-group button{width:38px;height:38px}.maplibregl-ctrl-attrib{font-size:10px}.sg-map-popup{min-width:190px;color:#20352a;font:14px/1.45 Inter,system-ui,sans-serif}.sg-map-popup strong{display:block;margin-bottom:3px;font-size:14px}.sg-map-popup span{display:block;color:#617268;font-size:12px}.sg-map-popup a{display:inline-flex;margin-top:9px;padding:7px 11px;border-radius:8px;background:#087f5b;color:white;font-weight:800;text-decoration:none}.sg-map-pin{display:grid;place-items:center;width:38px;height:38px;border:3px solid white;border-radius:50% 50% 50% 8px;background:#087f5b;color:white;box-shadow:0 4px 14px #173b2c55;transform:rotate(-45deg);cursor:pointer}.sg-map-pin span{transform:rotate(45deg);font-size:17px}.sg-map-status{position:absolute;z-index:5;left:12px;right:12px;bottom:12px;padding:11px 14px;border:1px solid #d8e3dc;border-radius:12px;background:#fff;color:#26352d;box-shadow:0 2px 12px #0002;font:13px/1.4 system-ui,sans-serif}
+@media(max-width:600px){.sg-map-page{width:calc(100% - 1.1rem);padding-top:1.2rem}.sg-map-heading{align-items:flex-start;gap:.75rem}.sg-map-heading img{width:46px;height:46px}.sg-map-subtitle{font-size:.85rem}#technician-map{height:clamp(360px,58vh,520px)}.sg-map-caption{align-items:flex-start;font-size:.74rem;padding:.8rem}.sg-tech-card{padding:.85rem}.sg-tech-card img{width:66px;height:66px;flex-basis:66px}}
+</style>
+<section class="sg-map-page">
+<header class="sg-map-heading"><img src="{% static 'images/servigo-mark.svg' %}" alt="ServiGo"><div><p class="sg-map-eyebrow">Red profesional · Chiriquí</p><h1>Encuentra tu técnico</h1><p class="sg-map-subtitle">Explora profesionales aprobados y consulta sus perfiles desde el mapa.</p></div></header>
+<div class="sg-map-shell"><div id="technician-map" role="application" aria-label="Mapa interactivo de técnicos en David, Chiriquí"></div><div class="sg-map-caption"><span>📍 Las ubicaciones de demostración son aproximadas y no representan seguimiento en tiempo real.</span><span class="sg-map-count">{{ technicians|length }} profesionales disponibles</span></div></div>
+<h2 class="sg-map-section-title">Profesionales disponibles</h2>
+<div class="sg-tech-grid">
+{% for t in technicians %}<article class="sg-tech-card"><img src="{% if 'plom' in t.professional_title|lower %}https://images.unsplash.com/photo-1621905251189-08b45d6a269e?w=240&auto=format&fit=crop{% elif 'aire' in t.professional_title|lower or 'hvac' in t.professional_title|lower %}https://images.unsplash.com/photo-1631545806609-7b5f2a3b5a5c?w=240&auto=format&fit=crop{% else %}https://images.unsplash.com/photo-1621905251918-48416bd8575a?w=240&auto=format&fit=crop{% endif %}" alt="Imagen ilustrativa de {{ t.category|default:t.professional_title }}" loading="lazy" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='https://placehold.co/160x160/e5eee8/245b43?text=ServiGo'"><div class="min-w-0"><h2>{{ t.user.get_full_name|default:t.user.username }}</h2><p>{{ t.category|default:t.professional_title }}</p><a class="sg-tech-profile" href="{% url 'technicians:public_profile' t.pk %}">Ver perfil</a></div></article>
+{% empty %}<p class="sg-map-empty">Aún no hay técnicos aprobados. Los perfiles aparecerán aquí cuando sean aprobados por el equipo de ServiGo.</p>{% endfor %}
+</div></section>
 {{ markers_json|json_script:"technician-markers" }}
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.js"></script>
 <script>
-(function(){const el=document.getElementById('technician-map');if(!el||!window.L){if(el)el.innerHTML='<p class="p-6 text-slate-600">No se pudo cargar el mapa. Comprueba tu conexión a Internet.</p>';return;}const points=JSON.parse(document.getElementById('technician-markers').textContent||'[]');const map=L.map(el).setView([8.43,-82.43],7);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(map);const bounds=[];points.forEach(p=>{const marker=L.marker([p.lat,p.lng]).addTo(map);const popup=document.createElement('div');const name=document.createElement('strong');name.textContent=p.name;const specialty=document.createElement('p');specialty.textContent=p.specialty;const link=document.createElement('a');link.href=p.url;link.textContent='Ver perfil';popup.append(name,specialty,link);marker.bindPopup(popup);bounds.push([p.lat,p.lng]);});if(bounds.length)map.fitBounds(bounds,{padding:[35,35],maxZoom:12});})();
-</script>{% endblock %}
+(() => {
+  "use strict";
+  const mapElement = document.getElementById("technician-map");
+  const dataElement = document.getElementById("technician-markers");
+  if (!mapElement) return;
+  const showMapMessage = (message) => {
+    let box = document.getElementById("sg-map-status");
+    if (!box) { box = document.createElement("div"); box.id = "sg-map-status"; box.className = "sg-map-status"; box.setAttribute("role", "status"); mapElement.appendChild(box); }
+    box.textContent = message;
+  };
+  if (!window.maplibregl) { showMapMessage("No se pudo cargar MapLibre. Comprueba tu conexión a Internet y recarga la página."); return; }
+  let technicians = [];
+  try { technicians = JSON.parse(dataElement?.textContent || "[]"); if (!Array.isArray(technicians)) technicians = []; }
+  catch (error) { showMapMessage("No se pudieron leer las ubicaciones de los técnicos."); }
+
+  // OpenFreeMap Liberty es un estilo público, sin token ni API Key.
+  const map = new maplibregl.Map({
+    container: mapElement,
+    style: "https://tiles.openfreemap.org/styles/liberty",
+    center: [-82.4300, 8.4270], zoom: 12.5,
+    minZoom: 2, maxZoom: 19,
+    attributionControl: true,
+    cooperativeGestures: true
+  });
+  map.addControl(new maplibregl.NavigationControl({showCompass: true, visualizePitch: false}), "top-right");
+  map.addControl(new maplibregl.ScaleControl({maxWidth: 110, unit: "metric"}), "bottom-left");
+  map.on("error", (event) => {
+    if (event?.error) showMapMessage("El mapa base no pudo cargar algunos recursos. Comprueba tu conexión; los perfiles siguen disponibles debajo del mapa.");
+  });
+  map.on("load", () => {
+    const bounds = [];
+    technicians.forEach((tech) => {
+      const lat = Number(tech.lat), lng = Number(tech.lng);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) return;
+      const markerElement = document.createElement("div");
+      markerElement.className = "sg-map-pin";
+      const pinIcon = document.createElement("span"); pinIcon.textContent = "⌖"; markerElement.appendChild(pinIcon);
+      const popupContent = document.createElement("div"); popupContent.className = "sg-map-popup";
+      const name = document.createElement("strong"); name.textContent = tech.name || "Técnico ServiGo";
+      const specialty = document.createElement("span"); specialty.textContent = tech.specialty || "Servicio técnico";
+      const link = document.createElement("a"); link.href = tech.url || "#"; link.textContent = "Ver perfil";
+      popupContent.append(name, specialty, link);
+      new maplibregl.Marker({element: markerElement, anchor: "bottom"})
+        .setLngLat([lng, lat]).setPopup(new maplibregl.Popup({offset: 24, closeButton: true}).setDOMContent(popupContent)).addTo(map);
+      bounds.push([lng, lat]);
+    });
+    if (bounds.length === 1) map.flyTo({center: bounds[0], zoom: 14, essential: true});
+    else if (bounds.length > 1) {
+      const markerBounds = bounds.reduce((b, point) => b.extend(point), new maplibregl.LngLatBounds(bounds[0], bounds[0]));
+      map.fitBounds(markerBounds, {padding: {top: 70, right: 70, bottom: 70, left: 70}, maxZoom: 14, duration: 700});
+    }
+    requestAnimationFrame(() => map.resize());
+  });
+  if ("ResizeObserver" in window) { const observer = new ResizeObserver(() => map.resize()); observer.observe(mapElement); }
+  window.addEventListener("load", () => map.resize(), {once: true});
+})();
+</script>
+{% endblock %}

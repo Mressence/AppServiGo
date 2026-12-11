@@ -3,8 +3,10 @@ from . import views
 app_name="stage4"
 urlpatterns=[
 path("panel/",views.dashboard,name="dashboard"),
+path("operaciones/",views.admin_operations,name="operations"),
 path("preferencias/",views.preferences,name="preferences"),
 path("premium/",views.premium,name="premium"),
+path("premium/cancelar/",views.premium_cancel,name="premium_cancel"),
 path("checkout/<int:payment_id>/",views.checkout,name="checkout"),
 path("paypal/retorno/",views.paypal_return,name="paypal_return"),
 path("paypal/cancelar/<int:payment_id>/",views.paypal_cancel,name="paypal_cancel"),

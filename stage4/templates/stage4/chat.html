@@ -1,1 +1,57 @@
-{% extends "base.html" %}{% block title %}Chat del servicio{% endblock %}{% block content %}<section class="mx-auto max-w-3xl px-4 py-8"><h1 class="text-2xl font-black">Chat de solicitud #{{ service_request.pk }}</h1><p class="text-sm text-slate-500">Solo participan cliente y técnico asignado. Se cierra al completar/cancelar.</p><div class="my-5 rounded-2xl border bg-white p-4 max-h-[60vh] overflow-y-auto space-y-3">{% for msg in chat_messages %}<article class="rounded-xl p-3 {% if msg.sender_id == user.pk %}bg-emerald-50 ml-5{% else %}bg-slate-50 mr-5{% endif %}"><p class="text-xs font-bold">{{ msg.sender }} · {{ msg.created_at|date:"d/m H:i" }}</p><p class="whitespace-pre-wrap">{{ msg.body }}</p>{% if msg.attachment %}<a href="{% url "stage4:chat_attachment" msg.pk %}">Adjunto</a>{% endif %}</article>{% empty %}<p class="text-center text-slate-500">Inicia la conversación.</p>{% endfor %}</div>{% if chat_open %}<form method="post" enctype="multipart/form-data" class="rounded-2xl border bg-white p-4">{% csrf_token %}<textarea name="body" maxlength="3000" rows="3" placeholder="Escribe..." class="w-full border rounded-xl p-3"></textarea><input type="file" name="attachment" class="my-2"><button class="rounded-xl bg-emerald-700 px-4 py-2 text-white font-bold">Enviar</button></form>{% else %}<p class="rounded-xl bg-slate-100 p-4">Chat cerrado para este servicio.</p>{% endif %}</section>{% endblock %}
+{% extends "base.html" %}
+{% block title %}Chat del servicio #{{ service_request.pk }} · ServiGo{% endblock %}
+{% block content %}
+<style>
+.sg-chat-page{max-width:900px;margin:0 auto;padding:1.5rem 1rem 2.5rem;color:var(--sg-text)}
+.sg-chat-shell{overflow:hidden;border:1px solid var(--sg-border);border-radius:22px;background:var(--sg-surface);box-shadow:var(--sg-shadow)}
+.sg-chat-head{display:flex;align-items:center;gap:.85rem;padding:1rem 1.2rem;background:var(--sg-primary);color:var(--sg-primary-text)}
+.sg-chat-avatar{display:grid;place-items:center;width:44px;height:44px;flex:0 0 44px;border-radius:50%;background:rgba(255,255,255,.18);font-size:1.2rem;font-weight:900}
+.sg-chat-head h1{margin:0;font-size:1.05rem;font-weight:850;color:inherit}
+.sg-chat-head p{margin:.15rem 0 0;color:rgba(255,255,255,.86);font-size:.78rem}
+.sg-chat-status{margin-left:auto;padding:.35rem .65rem;border-radius:999px;background:rgba(255,255,255,.16);font-size:.72rem;font-weight:800;white-space:nowrap}
+.sg-chat-history{display:flex;flex-direction:column;gap:.65rem;min-height:300px;max-height:58vh;overflow-y:auto;padding:1.15rem;background-color:var(--sg-surface-soft);background-image:radial-gradient(color-mix(in srgb,var(--sg-text-muted) 14%,transparent) .7px,transparent .7px);background-size:14px 14px}
+.sg-chat-date{text-align:center;margin:.2rem auto .5rem;padding:.28rem .7rem;border-radius:999px;background:var(--sg-surface);color:var(--sg-text-secondary);border:1px solid var(--sg-border);font-size:.7rem;font-weight:750}
+.sg-chat-message{max-width:min(78%,560px);padding:.62rem .8rem .48rem;border-radius:13px;box-shadow:0 1px 2px rgba(0,0,0,.1);color:var(--sg-text);overflow-wrap:anywhere}
+.sg-chat-message.is-mine{align-self:flex-end;background:var(--sg-primary-soft);border:1px solid color-mix(in srgb,var(--sg-primary) 18%,transparent);border-top-right-radius:4px}
+.sg-chat-message.is-other{align-self:flex-start;background:var(--sg-surface);border:1px solid var(--sg-border);border-top-left-radius:4px}
+.sg-chat-sender{margin:0 0 .2rem;color:var(--sg-primary);font-size:.69rem;font-weight:850}
+.sg-chat-body{margin:0;color:var(--sg-text);font-size:.91rem;line-height:1.45;white-space:pre-wrap}
+.sg-chat-meta{display:flex;justify-content:flex-end;gap:.3rem;margin-top:.22rem;color:var(--sg-text-muted);font-size:.65rem}
+.sg-chat-attachment{display:inline-flex;margin-top:.4rem;color:var(--sg-primary);font-size:.78rem;font-weight:800;text-decoration:underline}
+.sg-chat-compose{padding:1rem;background:var(--sg-surface-soft);border-top:1px solid var(--sg-border)}
+.sg-chat-compose-row{display:flex;align-items:flex-end;gap:.6rem}
+.sg-chat-compose textarea{min-height:48px;max-height:140px;resize:vertical;border-radius:18px;background:var(--sg-surface);color:var(--sg-text)}
+.sg-chat-send{min-height:46px;padding:.7rem 1rem;border:0;border-radius:15px;background:var(--sg-primary);color:var(--sg-primary-text);font-weight:850;cursor:pointer}
+.sg-chat-send:hover{background:var(--sg-primary-hover)}
+.sg-chat-file{display:block;margin-top:.6rem;color:var(--sg-text-secondary);font-size:.78rem}
+.sg-chat-closed{padding:1rem;background:var(--sg-surface-soft);color:var(--sg-text-secondary);text-align:center}
+.sg-chat-back{display:inline-block;margin-bottom:.8rem;color:var(--sg-primary);font-size:.85rem;font-weight:800;text-decoration:none}
+@media(max-width:560px){.sg-chat-page{padding:1rem .65rem 2rem}.sg-chat-shell{border-radius:18px}.sg-chat-history{min-height:280px;max-height:62vh;padding:.8rem}.sg-chat-message{max-width:90%}.sg-chat-status{font-size:.65rem}.sg-chat-compose{padding:.75rem}.sg-chat-compose-row{gap:.4rem}.sg-chat-compose textarea{min-width:0;font-size:16px}.sg-chat-send{padding:.65rem .8rem}.sg-chat-head{padding:.85rem}.sg-chat-head p{max-width:210px;line-height:1.35}}
+</style>
+<section class="sg-chat-page">
+<a class="sg-chat-back" href="{% url 'service_requests:detail' service_request.pk %}">← Volver a la solicitud</a>
+<div class="sg-chat-shell">
+<header class="sg-chat-head"><div class="sg-chat-avatar" aria-hidden="true">S</div><div><h1>Chat · Solicitud #{{ service_request.pk }}</h1><p>Conversación privada entre cliente y técnico asignado</p></div><span class="sg-chat-status">{% if chat_open %}En línea{% else %}Finalizado{% endif %}</span></header>
+<div class="sg-chat-history" id="sg-chat-history" aria-live="polite">
+<div class="sg-chat-date">Mensajes del servicio</div>
+{% for msg in chat_messages %}
+<article class="sg-chat-message {% if msg.sender_id == user.pk %}is-mine{% else %}is-other{% endif %}">
+{% if msg.sender_id != user.pk %}<p class="sg-chat-sender">{{ msg.sender.get_full_name|default:msg.sender.username }}</p>{% endif %}
+<p class="sg-chat-body">{{ msg.body }}</p>
+{% if msg.attachment %}<a class="sg-chat-attachment" href="{% url 'stage4:chat_attachment' msg.pk %}" target="_blank" rel="noopener">📎 Ver archivo adjunto</a>{% endif %}
+<div class="sg-chat-meta"><time>{{ msg.created_at|date:"d/m H:i" }}</time>{% if msg.sender_id == user.pk %}<span aria-label="Enviado">✓</span>{% endif %}</div>
+</article>
+{% empty %}<p class="sg-chat-date">Aún no hay mensajes. ¡Inicia la conversación!</p>{% endfor %}
+</div>
+{% if chat_open %}
+<form method="post" enctype="multipart/form-data" class="sg-chat-compose">{% csrf_token %}
+<div class="sg-chat-compose-row"><textarea name="body" maxlength="3000" rows="1" placeholder="Escribe un mensaje..." aria-label="Escribe un mensaje"></textarea><button type="submit" class="sg-chat-send" aria-label="Enviar mensaje">Enviar ➤</button></div>
+<label class="sg-chat-file">Adjuntar imagen o archivo <input type="file" name="attachment" class="mt-1 block max-w-full text-sm"></label>
+</form>
+{% else %}<div class="sg-chat-closed">🔒 Este chat está cerrado porque el servicio fue completado o cancelado.</div>{% endif %}
+</div>
+</section>
+<script>
+(() => { const history=document.getElementById("sg-chat-history"); if(history) history.scrollTop=history.scrollHeight; })();
+</script>
+{% endblock %}

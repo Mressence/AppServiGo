@@ -67,6 +67,7 @@ def public_profile(request, pk):
     return render(request, "technicians/public_profile.html", {
         "profile": profile, "reviews": reviews,
         "average_rating": summary["average"], "review_count": summary["total"],
+        "profile_photo_url": ("https://cloudinary-proxy.troy8825.workers.dev/dgjv2owk8-ressh.cloudinary.com/dgjv2owk8/image/upload/f_auto/cryolayer/cdn-prod-proxied/663a5c1cc93f6c46570b777e/68ecb384c298400068a33666_how-to-start-plumbing-career-without-experience-2025-p-2000.jpg" if "plom" in str(profile.category or profile.professional_title).lower() else "https://243478440.fs1.hubspotusercontent-na1.net/hubfs/243478440/AI-Generated%20Media/Images/women%20in%20HVAC.png" if any(x in str(profile.category or profile.professional_title).lower() for x in ("aire", "hvac")) else "https://svbdjcklulrkpebwcdqn.supabase.co/storage/v1/object/public/instafix/prophoto/electricial_work_in_bangalore.webp"),
         "premium_subscription": Subscription.objects.filter(user=profile.user,status="ACTIVE",plan__in=["PREMIUM6","PREMIUM11"]).filter(Q(expires_at__isnull=True)|Q(expires_at__gt=timezone.now())).first(),
         "public_phone_visible": not UserPreferences.objects.filter(user=profile.user,hide_phone_from_public=True).exists() and UserPreferences.objects.filter(user=profile.user).exists(),
     })
@@ -108,10 +109,16 @@ def availability_manage(request):
     if request.method == "POST":
         form = TechnicianAvailabilityForm(request.POST, technician=request.user)
         if form.is_valid():
-            slot = form.save(commit=False)
-            slot.technician = request.user
-            slot.save()
-            messages.success(request, "Horario guardado correctamente.")
+            start_time, end_time = form.cleaned_data["start_time"], form.cleaned_data["end_time"]
+            active = form.cleaned_data["active"]
+            created = 0
+            for weekday in form.cleaned_data["weekdays"]:
+                _, was_created = TechnicianAvailability.objects.get_or_create(
+                    technician=request.user, weekday=int(weekday), start_time=start_time,
+                    end_time=end_time, defaults={"active": active},
+                )
+                created += int(was_created)
+            messages.success(request, f"Horario aplicado a {created} día(s) seleccionado(s).")
             return redirect("technicians:availability")
     else:
         form = TechnicianAvailabilityForm(technician=request.user)

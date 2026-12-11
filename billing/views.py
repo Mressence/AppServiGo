@@ -35,10 +35,7 @@ def invoice_list(request):
 
 @login_required
 def invoice_download(request, request_id):
-    service_request = get_object_or_404(
-        ServiceRequest.objects.select_related("requester", "service_type", "assigned_technician"),
-        pk=request_id,
-    )
+    service_request = get_object_or_404(ServiceRequest.objects.select_related("requester", "service_type", "assigned_technician"), pk=request_id)
     if not _authorized(request.user, service_request):
         raise PermissionDenied("No puedes descargar esta factura.")
     if service_request.status != ServiceRequest.Status.COMPLETADA:
@@ -46,59 +43,10 @@ def invoice_download(request, request_id):
     quotation = service_request.quotations.filter(status=Quotation.Status.ACEPTADA).select_related("technician").first()
     if not quotation:
         raise PermissionDenied("No existe una cotización aceptada para facturar.")
-
-    # Se registra el folio al primer clic, pero jamás se guarda el PDF en disco o en MEDIA.
-    invoice, _ = Invoice.objects.get_or_create(
-        service_request=service_request,
-        defaults={"issued_to": service_request.requester, "amount": quotation.amount,
-                  "description": service_request.service_type.name},
-    )
-
-    buffer = BytesIO()
-    doc = SimpleDocTemplate(buffer, pagesize=letter, rightMargin=48, leftMargin=48, topMargin=42, bottomMargin=42)
-    styles = getSampleStyleSheet()
-    styles.add(ParagraphStyle(name="BrandServiGo", parent=styles["Title"], textColor=colors.HexColor("#176b50"), fontSize=22, leading=26))
-    logo_path = Path(__file__).resolve().parent.parent / "static" / "images" / "servigo-logo.png"
-    logo = Image(str(logo_path), width=2.4 * inch, height=0.57 * inch) if logo_path.exists() else Paragraph("ServiGo!!", styles["BrandServiGo"])
-    p = lambda value: Paragraph(escape(str(value or "—")), styles["Normal"])
-    story = [
-        logo, Paragraph("FACTURA DE SERVICIO · DOCUMENTO DE PRUEBA", styles["Heading2"]), Spacer(1, 8),
-        p("ServiGo · Servicios profesionales y asistencia técnica"),
-        p("Dirección comercial: Ciudad de David, distrito de David, Chiriquí, Panamá"),
-        p("RUC de demostración: 155-000-000000-0000 (DATO FICTICIO)"),
-        p("Contacto: soporte ServiGo · Documento académico, no fiscal"),
-        p(f"Factura: {invoice.invoice_number}"),
-        p(f"Fecha de emisión: {timezone.localtime(invoice.issued_at):%d/%m/%Y %H:%M}"),
-        Spacer(1, 14), Paragraph("Datos del cliente", styles["Heading3"]),
-        p(service_request.requester.get_full_name() or service_request.requester.username),
-        p(service_request.requester.email), p(service_request.address), Spacer(1, 12),
-        Paragraph("Detalle del servicio", styles["Heading3"]), p(service_request.service_type.name),
-        p(f"Técnico: {quotation.technician.get_full_name() or quotation.technician.username}"),
-        p(service_request.description), Spacer(1, 14),
-    ]
-    table = Table([
-        ["Concepto", "Importe (B/.)"],
-        [escape(invoice.description), f"{invoice.amount:.2f}"],
-        ["TOTAL", f"{invoice.amount:.2f}"],
-    ], colWidths=[4.7 * inch, 1.4 * inch])
-    table.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#176b50")),
-        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-        ("GRID", (0, 0), (-1, -1), .5, colors.HexColor("#dce6de")),
-        ("ALIGN", (1, 1), (1, -1), "RIGHT"),
-        ("FONTNAME", (0, -1), (-1, -1), "Helvetica-Bold"),
-        ("BACKGROUND", (0, -1), (-1, -1), colors.HexColor("#edf7f1")),
-        ("PADDING", (0, 0), (-1, -1), 9),
-    ]))
-    story += [table, Spacer(1, 24), Paragraph(
-        "Documento ficticio para pruebas de ServiGo. No constituye comprobante fiscal ni reemplaza una factura fiscal autorizada.",
-        styles["Italic"],
-    )]
-    doc.build(story)
-    response = HttpResponse(buffer.getvalue(), content_type="application/pdf")
-    response["Content-Disposition"] = f'attachment; filename="factura_{invoice.invoice_number}.pdf"'
-    return response
+    invoice, _ = Invoice.objects.get_or_create(service_request=service_request, defaults={
+        "issued_to": service_request.requester, "amount": quotation.amount,
+        "description": service_request.service_type.name})
+    return _render_invoice_pdf(invoice, None, service_request, quotation)
 
 
 @login_required
@@ -128,31 +76,37 @@ def payment_invoice_download(request, payment_id):
     return _render_invoice_pdf(invoice, payment)
 
 
-def _render_invoice_pdf(invoice, payment=None):
+def _render_invoice_pdf(invoice, payment=None, service_request=None, quotation=None):
+    """PDF de factura con diseño en dos columnas y resumen similar a la referencia."""
     buffer = BytesIO()
-    doc = SimpleDocTemplate(buffer, pagesize=letter, rightMargin=48, leftMargin=48, topMargin=42, bottomMargin=42)
+    doc = SimpleDocTemplate(buffer, pagesize=letter, rightMargin=38, leftMargin=38, topMargin=30, bottomMargin=34)
     styles = getSampleStyleSheet()
-    styles.add(ParagraphStyle(name="BrandServiGoPayment", parent=styles["Title"], textColor=colors.HexColor("#176b50"), fontSize=22, leading=26))
-    logo_path = Path(__file__).resolve().parent.parent / "static" / "images" / "servigo-logo.png"
-    logo = Image(str(logo_path), width=2.4 * inch, height=.57 * inch) if logo_path.exists() else Paragraph("ServiGo!!", styles["BrandServiGoPayment"])
-    story = [logo, Spacer(1, 14), Paragraph("FACTURA · DOCUMENTO DE DEMOSTRACIÓN", styles["Heading2"]),
-        Paragraph(f"Folio: {escape(invoice.invoice_number)}", styles["Normal"]),
-        Paragraph(f"Fecha: {timezone.localtime(invoice.issued_at):%d/%m/%Y %H:%M}", styles["Normal"]),
-        Paragraph(f"Cliente: {escape(invoice.issued_to.get_full_name() or invoice.issued_to.username)}", styles["Normal"]),
-        Paragraph("ServiGo · Ciudad de David, Chiriquí, Panamá", styles["Normal"]),
-        Paragraph("RUC de demostración: 155-000-000000-0000 (dato ficticio)", styles["Normal"]),
-        Paragraph("Contacto: soporte ServiGo · Documento académico, no fiscal", styles["Normal"]), Spacer(1, 18)]
+    styles.add(ParagraphStyle(name="SGInvoiceTitle", parent=styles["Title"], fontName="Helvetica-Bold", fontSize=25, leading=28, textColor=colors.HexColor("#101828"), alignment=2))
+    styles.add(ParagraphStyle(name="SGInvoiceSmall", parent=styles["Normal"], fontSize=8, leading=11, textColor=colors.HexColor("#667085")))
+    styles.add(ParagraphStyle(name="SGInvoiceBody", parent=styles["Normal"], fontSize=9, leading=13, textColor=colors.HexColor("#344054")))
+    blue = colors.HexColor("#1673D1")
+    logo_path = Path(__file__).resolve().parent.parent / "static" / "images" / "servigo-invoice.png"
+    logo = Image(str(logo_path), width=0.9*inch, height=0.9*inch) if logo_path.exists() else Paragraph("<b>ServiGo</b>", styles["Title"])
+    client = invoice.issued_to
+    service_request = service_request or invoice.service_request
     ref = payment.reference if payment else invoice.invoice_number
-    table = Table([["Concepto", "Referencia", "Importe"],
-        [Paragraph(escape(invoice.description), styles["Normal"]), escape(ref), f"B/. {invoice.amount:.2f}"]],
-        colWidths=[3.4*inch, 1.5*inch, 1.15*inch])
-    table.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,0),colors.HexColor("#176b50")),
-        ("TEXTCOLOR",(0,0),(-1,0),colors.white),("FONTNAME",(0,0),(-1,0),"Helvetica-Bold"),
-        ("GRID",(0,0),(-1,-1),.5,colors.HexColor("#dce6de")),("VALIGN",(0,0),(-1,-1),"MIDDLE"),
-        ("PADDING",(0,0),(-1,-1),9)]))
-    story += [table, Spacer(1, 18), Paragraph(f"TOTAL PAGADO: B/. {invoice.amount:.2f}", styles["Heading2"]),
-        Paragraph("Este documento es un comprobante académico de ServiGo y no constituye factura fiscal.", styles["Italic"])]
+    date_text = timezone.localtime(invoice.issued_at).strftime("%d/%m/%Y")
+    issuer = [Paragraph("<b>De</b><br/>ServiGo", styles["SGInvoiceBody"]), Paragraph("soporte@servigo.pa<br/>Ciudad de David, Chiriquí, Panamá", styles["SGInvoiceSmall"])]
+    recipient = [Paragraph("<b>Cobrar a</b><br/>" + escape(client.get_full_name() or client.username), styles["SGInvoiceBody"]), Paragraph(escape(client.email) + "<br/>" + escape(getattr(service_request, "address", "") or "Dirección registrada"), styles["SGInvoiceSmall"])]
+    top = Table([[logo, Paragraph("FACTURA PDF", styles["SGInvoiceTitle"])],[issuer,recipient]], colWidths=[3.25*inch,3.25*inch])
+    top.setStyle(TableStyle([("VALIGN",(0,0),(-1,-1),"TOP"),("ALIGN",(1,0),(1,0),"RIGHT"),("ALIGN",(1,1),(1,1),"RIGHT"),("BOTTOMPADDING",(0,0),(-1,-1),14)]))
+    metadata = Table([[f"Orden / folio: {invoice.invoice_number}", f"Fecha: {date_text}", f"Referencia: {ref}"]], colWidths=[2.25*inch,1.8*inch,2.45*inch])
+    metadata.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,-1),colors.HexColor("#F1F6FC")),("BOX",(0,0),(-1,-1),.4,colors.HexColor("#DCE6F0")),("FONTSIZE",(0,0),(-1,-1),7.5),("PADDING",(0,0),(-1,-1),8)]))
+    concept = escape(invoice.description or "Servicio ServiGo")
+    amount = f"B/. {invoice.amount:,.2f}"
+    detail = Table([["DESCRIPCIÓN","TARIFA","CANTIDAD","IMPORTE"],[Paragraph(concept,styles["SGInvoiceBody"]),"—","1",amount]], colWidths=[3.15*inch,1.05*inch,.85*inch,1.45*inch])
+    detail.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,0),blue),("TEXTCOLOR",(0,0),(-1,0),colors.white),("FONTNAME",(0,0),(-1,0),"Helvetica-Bold"),("FONTSIZE",(0,0),(-1,0),7),("GRID",(0,0),(-1,-1),.4,colors.HexColor("#DCE5EF")),("VALIGN",(0,0),(-1,-1),"MIDDLE"),("ALIGN",(1,1),(-1,-1),"RIGHT"),("ROWBACKGROUNDS",(0,1),(-1,-1),[colors.white,colors.HexColor("#F6F9FD")]),("PADDING",(0,0),(-1,-1),9)]))
+    notes = [Paragraph("<b>Instrucciones de pago</b>",styles["SGInvoiceBody"]),Paragraph("Pago registrado mediante el método seleccionado en ServiGo. Conserva el folio para consultas.",styles["SGInvoiceSmall"]),Spacer(1,12),Paragraph("<b>Notas</b>",styles["SGInvoiceBody"]),Paragraph("Documento académico de demostración. No constituye factura fiscal autorizada.",styles["SGInvoiceSmall"])]
+    totals = Table([["Subtotal",amount],["Descuento","B/. 0.00"],["Impuestos","B/. 0.00"],[Paragraph("<b>TOTAL PAGADO</b>",styles["SGInvoiceBody"]),Paragraph(f"<b>{amount}</b>",styles["SGInvoiceBody"])]],colWidths=[1.65*inch,1.25*inch])
+    totals.setStyle(TableStyle([("ALIGN",(1,0),(1,-1),"RIGHT"),("LINEABOVE",(0,3),(-1,3),1,blue),("BACKGROUND",(0,3),(-1,3),colors.HexColor("#EEF5FD")),("PADDING",(0,0),(-1,-1),6)]))
+    bottom=Table([[notes,totals]],colWidths=[3.6*inch,2.9*inch]);bottom.setStyle(TableStyle([("VALIGN",(0,0),(-1,-1),"TOP"),("LEFTPADDING",(0,0),(-1,-1),0)]))
+    story=[top,Spacer(1,8),metadata,Spacer(1,22),detail,Spacer(1,26),bottom,Spacer(1,28),Paragraph("ServiGo · Ciudad de David, Chiriquí, Panamá · Datos de demostración",styles["SGInvoiceSmall"])]
     doc.build(story)
-    response = HttpResponse(buffer.getvalue(), content_type="application/pdf")
-    response["Content-Disposition"] = f'attachment; filename="{invoice.invoice_number}.pdf"'
+    response=HttpResponse(buffer.getvalue(),content_type="application/pdf")
+    response["Content-Disposition"]=f'attachment; filename="factura_{invoice.invoice_number}.pdf"'
     return response

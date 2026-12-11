@@ -16,6 +16,13 @@
 
       <article class="rounded-3xl border border-emerald-100 bg-emerald-50/60 p-6 shadow-sm">
         <h2 class="text-lg font-black text-slate-900">Herramientas del servicio</h2>
+        {% if service_request.assigned_technician and service_request.status == 'ACEPTADA' or service_request.status == 'PROGRAMADA' or service_request.status == 'EN_EJECUCION' %}
+          {% if is_owner or is_assigned %}
+            <a href="{% url 'stage4:chat' service_request.pk %}" class="mt-3 flex items-center justify-between rounded-2xl bg-emerald-700 px-5 py-4 font-bold text-white shadow-sm hover:bg-emerald-800">
+              <span><span class="block text-lg">Chat privado del servicio</span><span class="text-sm font-medium text-emerald-100">Comunícate con el técnico asignado</span></span><span class="text-2xl">💬</span>
+            </a>
+          {% endif %}
+        {% endif %}
         {% if service_request.status == 'EN_EJECUCION' or service_request.status == 'COMPLETADA' %}
           {% if is_assigned or is_admin %}<a class="mt-3 inline-block rounded-xl bg-emerald-700 px-4 py-2 font-bold text-white" href="{% url 'fieldservice:checklist' service_request.pk %}">Lista de verificación técnica</a>{% endif %}
         {% endif %}

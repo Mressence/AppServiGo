@@ -1,1 +1,44 @@
-{% extends "base.html" %}{% block title %}Ayuda y soporte{% endblock %}{% block content %}<section class="mx-auto max-w-4xl px-4 py-8"><h1 class="text-3xl font-black">Centro de ayuda</h1><div class="grid md:grid-cols-2 gap-6 mt-5"><form method="post" class="rounded-2xl border bg-white p-5">{% csrf_token %}<h2 class="font-bold text-xl mb-3">Abrir ticket</h2><input name="subject" required maxlength="150" placeholder="Asunto" class="w-full border rounded-xl p-3 mb-3"><textarea name="body" required maxlength="3000" placeholder="Describe cómo podemos ayudarte" class="w-full border rounded-xl p-3"></textarea><button class="bg-emerald-700 text-white rounded-xl px-4 py-3 font-bold mt-3">Enviar a soporte</button></form><div class="rounded-2xl border bg-white p-5"><h2 class="font-bold text-xl">Mis tickets</h2>{% for t in tickets %}<p class="border-b py-2"><a class="text-emerald-700 font-semibold" href="{% url 'stage4:support_ticket' t.pk %}">#{{ t.pk }} {{ t.subject }}</a> · {{ t.get_status_display }}</p>{% empty %}<p class="text-slate-500">Sin tickets.</p>{% endfor %}</div></div><h2 class="text-2xl font-black mt-8 mb-3">Preguntas frecuentes</h2>{% for f in faqs %}<details class="rounded-xl border bg-white p-4 mb-2"><summary class="font-bold cursor-pointer">{{ f.question }}</summary><p class="mt-3 whitespace-pre-line">{{ f.answer }}</p></details>{% empty %}<p>FAQ aún no cargadas; administración puede crear entradas.</p>{% endfor %}</section>{% endblock %}
+{% extends "base.html" %}
+{% block title %}Atención al cliente · ServiGo{% endblock %}
+{% block content %}
+<style>
+.sg-support-page{max-width:1120px;margin:0 auto;padding:2rem 1rem 3rem;color:var(--sg-text)}
+.sg-support-hero{padding:clamp(1.4rem,4vw,2.2rem);border-radius:24px;background:linear-gradient(125deg,#123d35,#087f5b);color:#fff;box-shadow:0 14px 35px rgba(8,80,55,.18)}
+.sg-support-hero p{margin:0;color:#d5f5e5}.sg-support-hero .eyebrow{font-size:.73rem;font-weight:850;letter-spacing:.15em;text-transform:uppercase;color:#a7f3d0}
+.sg-support-hero h1{margin:.4rem 0;font-size:clamp(1.8rem,4vw,2.5rem);font-weight:900;color:#fff}
+.sg-support-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.2rem;margin-top:1.3rem}
+.sg-support-panel{min-width:0;padding:clamp(1.1rem,3vw,1.5rem);border:1px solid var(--sg-border);border-radius:20px;background:var(--sg-surface);color:var(--sg-text);box-shadow:var(--sg-shadow)}
+.sg-support-panel h2{margin:0;color:var(--sg-text);font-size:1.2rem;font-weight:900}
+.sg-support-muted{margin:.3rem 0 1rem;color:var(--sg-text-secondary);font-size:.88rem}
+.sg-support-label{display:block;margin:.85rem 0 .35rem;color:var(--sg-text);font-size:.85rem;font-weight:800}
+.sg-support-input{width:100%;border:1px solid var(--sg-border);border-radius:12px;background:var(--sg-surface-soft);color:var(--sg-text);padding:.8rem .9rem;font:inherit}
+.sg-support-input::placeholder{color:var(--sg-text-muted)}
+.sg-support-submit{margin-top:1rem;padding:.78rem 1.1rem;border:0;border-radius:12px;background:var(--sg-primary);color:var(--sg-primary-text);font-weight:850;cursor:pointer}
+.sg-support-submit:hover{background:var(--sg-primary-hover)}
+.sg-ticket-link{display:block;margin-top:.7rem;padding:.9rem;border:1px solid var(--sg-border);border-radius:13px;background:var(--sg-surface-soft);color:var(--sg-text);text-decoration:none;transition:border-color .15s}
+.sg-ticket-link:hover{border-color:var(--sg-primary)}
+.sg-ticket-link strong{font-size:.9rem;color:var(--sg-text)}
+.sg-ticket-link p{margin:.25rem 0;color:var(--sg-text-secondary);font-size:.88rem}
+.sg-ticket-link small{color:var(--sg-text-muted)}
+.sg-support-faq{margin-top:2rem}.sg-support-faq h2{font-size:1.5rem;font-weight:900;color:var(--sg-text)}
+.sg-support-faq details{margin-top:.65rem;padding:1rem;border:1px solid var(--sg-border);border-radius:14px;background:var(--sg-surface);color:var(--sg-text)}
+.sg-support-faq summary{cursor:pointer;font-weight:850;color:var(--sg-text)}
+.sg-support-faq details p{margin:.7rem 0 0;color:var(--sg-text-secondary);white-space:pre-line}
+@media(max-width:720px){.sg-support-grid{grid-template-columns:1fr}}
+</style>
+<section class="sg-support-page">
+<header class="sg-support-hero"><p class="eyebrow">Estamos para ayudarte</p><h1>Atención al cliente</h1><p>Abre un ticket y conversa de forma privada con un asesor de ServiGo. Recibirás un número de seguimiento.</p></header>
+<div class="sg-support-grid">
+<form method="post" enctype="multipart/form-data" class="sg-support-panel">{% csrf_token %}
+<h2>Hablar con un asesor</h2><p class="sg-support-muted">Cuéntanos qué ocurrió. Nuestro equipo dará seguimiento a tu solicitud.</p>
+<label class="sg-support-label" for="support-subject">Asunto</label><input id="support-subject" name="subject" required maxlength="150" placeholder="Ej. Problema con mi reserva" class="sg-support-input">
+<label class="sg-support-label" for="support-body">Mensaje</label><textarea id="support-body" name="body" required maxlength="3000" rows="5" placeholder="Cuéntanos qué ocurrió..." class="sg-support-input"></textarea>
+<label class="sg-support-label" for="support-attachment">Evidencia (imagen hasta 20 MB)</label><input id="support-attachment" type="file" name="attachment" accept="image/jpeg,image/png,image/webp" class="sg-support-input">
+<button type="submit" class="sg-support-submit">Enviar ticket →</button>
+</form>
+<div class="sg-support-panel"><h2>Mis tickets</h2><p class="sg-support-muted">Consulta el estado y continúa tus conversaciones abiertas.</p>
+{% for t in tickets %}<a class="sg-ticket-link" href="{% url 'stage4:support_ticket' t.pk %}"><div style="display:flex;justify-content:space-between;gap:.5rem;flex-wrap:wrap"><strong>Ticket #{{ t.pk }}</strong><span class="text-xs font-bold" style="color:var(--sg-primary)">{{ t.get_status_display }}</span></div><p>{{ t.subject }}</p><small>{{ t.created_at|date:"d/m/Y H:i" }}</small></a>{% empty %}<p class="sg-support-muted">Aún no tienes tickets. Cuando abras uno, aparecerá aquí.</p>{% endfor %}
+</div></div>
+<div class="sg-support-faq"><h2>Preguntas frecuentes</h2>{% for f in faqs %}<details><summary>{{ f.question }}</summary><p>{{ f.answer }}</p></details>{% empty %}<p class="sg-support-muted">No hay artículos publicados todavía.</p>{% endfor %}</div>
+</section>
+{% endblock %}

@@ -46,9 +46,16 @@ from .models import TechnicianAvailability, AvailabilityException
 
 
 class TechnicianAvailabilityForm(forms.ModelForm):
+    weekdays = forms.MultipleChoiceField(
+        label="Días disponibles",
+        choices=TechnicianAvailability.WEEKDAYS,
+        widget=forms.CheckboxSelectMultiple,
+        required=True,
+    )
+
     class Meta:
         model = TechnicianAvailability
-        fields = ["weekday", "start_time", "end_time", "active"]
+        fields = ["start_time", "end_time", "active"]
         widgets = {"start_time": forms.TimeInput(attrs={"type": "time"}),
                    "end_time": forms.TimeInput(attrs={"type": "time"})}
 
@@ -60,18 +67,19 @@ class TechnicianAvailabilityForm(forms.ModelForm):
 
     def clean(self):
         data = super().clean()
-        start, end, weekday = data.get("start_time"), data.get("end_time"), data.get("weekday")
+        start, end = data.get("start_time"), data.get("end_time")
+        weekdays = data.get("weekdays") or []
         if start and end and start >= end:
             raise forms.ValidationError("La hora final debe ser posterior a la inicial.")
-        if self.technician and start and end and weekday is not None:
-            overlaps = TechnicianAvailability.objects.filter(
-                technician=self.technician, weekday=weekday, active=True,
-                start_time__lt=end, end_time__gt=start,
-            )
-            if self.instance.pk:
-                overlaps = overlaps.exclude(pk=self.instance.pk)
-            if overlaps.exists():
-                raise forms.ValidationError("Ese horario se cruza con otro horario que ya configuraste.")
+        if self.technician and start and end:
+            for weekday in weekdays:
+                overlaps = TechnicianAvailability.objects.filter(
+                    technician=self.technician, weekday=int(weekday), active=True,
+                    start_time__lt=end, end_time__gt=start,
+                )
+                if overlaps.exists():
+                    day_label = dict(TechnicianAvailability.WEEKDAYS).get(int(weekday), weekday)
+                    raise forms.ValidationError(f"El horario se cruza con otro horario activo del día {day_label}.")
         return data
 
 

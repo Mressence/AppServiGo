@@ -1,7 +1,7 @@
 {% load static %}
 <nav class="sg-navbar sticky top-0 z-50 border-b backdrop-blur-xl">
   <div class="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
-    <a href="{% url 'home' %}" class="sg-brand flex shrink-0 items-center gap-2" aria-label="ServiGo, inicio"><img src="{% static 'images/servigo-mark.png' %}" alt="" class="h-9 w-9 rounded-lg"><span>Servi<span class="sg-brand-accent">Go!</span></span></a>
+    <a href="{% url 'home' %}" class="sg-brand flex shrink-0 items-center gap-2" aria-label="ServiGo, inicio"><img src="{% static 'images/servigo-mark.svg' %}" alt="" class="h-9 w-9 rounded-lg"><span>Servi<span class="sg-brand-accent">Go!</span></span></a>
     <div class="flex items-center gap-2">
       {% if user.is_authenticated %}
       <div class="sg-nav-groups">
@@ -22,7 +22,7 @@
         </div></details>
         <details class="sg-nav-dropdown"><summary class="sg-nav-trigger"><span>Cuenta</span></summary><div class="sg-nav-menu sg-menu-right">
           <a href="{% url 'accounts:profile' %}"><span>👤</span><span><b>Mi perfil</b><small>Datos de tu cuenta</small></span></a><a href="{% url 'stage4:preferences' %}"><span>⚙️</span><span><b>Preferencias</b><small>Personaliza ServiGo</small></span></a><a href="{% url 'stage4:premium' %}"><span>👑</span><span><b>Premium</b><small>Mejora tu experiencia</small></span></a>
-          {% if user.is_staff or user.is_superuser or user.role == 'ADMINISTRADOR' or user.role == 'DESARROLLADOR' %}<a href="{% url 'stage4:dashboard' %}"><span>📊</span><span><b>Panel de gestión</b><small>Administración interna</small></span></a>{% endif %}
+          {% if user.is_staff or user.is_superuser or user.role == 'ADMINISTRADOR' or user.role == 'DESARROLLADOR' %}<a href="{% url 'stage4:operations' %}"><span>🧑‍🔧</span><span><b>Solicitudes de técnicos</b><small>Revisar y aprobar postulaciones</small></span></a><a href="{% url 'stage4:support' %}"><span>🎧</span><span><b>Tickets de soporte</b><small>Responder a clientes</small></span></a><a href="{% url 'stage4:dashboard' %}"><span>📊</span><span><b>Panel de gestión</b><small>Administración interna</small></span></a>{% endif %}
           {% if user.is_staff or user.is_superuser %}<a href="{% url 'admin:index' %}"><span>🛡️</span><span><b>Administración Django</b><small>Gestión avanzada</small></span></a>{% endif %}
         </div></details>
       </div>

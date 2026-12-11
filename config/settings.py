@@ -107,9 +107,15 @@ if not DEBUG:
     SECURE_HSTS_PRELOAD = False
     SECURE_CONTENT_TYPE_NOSNIFF = True
     X_FRAME_OPTIONS = "DENY"
-if DEBUG:
-    SECURE_SSL_REDIRECT = False
-    SECURE_HSTS_SECONDS = 0
-    SESSION_COOKIE_SECURE = False
-    CSRF_COOKIE_SECURE = False
-    SECURE_PROXY_SSL_HEADER = None
+# HTTPS obligatorio también en desarrollo: ejecutar con runserver_plus y el certificado local.
+SERVIGO_HTTPS_ONLY = os.environ.get("SERVIGO_HTTPS_ONLY", "1") == "1"
+SECURE_SSL_REDIRECT = SERVIGO_HTTPS_ONLY
+SESSION_COOKIE_SECURE = SERVIGO_HTTPS_ONLY
+CSRF_COOKIE_SECURE = SERVIGO_HTTPS_ONLY
+SECURE_HSTS_SECONDS = 0 if DEBUG else 31536000
+SECURE_HSTS_INCLUDE_SUBDOMAINS = not DEBUG
+SECURE_HSTS_PRELOAD = False
+SECURE_CONTENT_TYPE_NOSNIFF = True
+X_FRAME_OPTIONS = "DENY"
+CSRF_TRUSTED_ORIGINS = [x.strip() for x in os.environ.get("CSRF_TRUSTED_ORIGINS", "https://127.0.0.1:8000,https://localhost:8000").split(",") if x.strip()]
+# El mapa usa Leaflet + OpenStreetMap; no requiere claves ni API de pago.

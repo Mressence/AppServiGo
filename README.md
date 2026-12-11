@@ -1,164 +1,122 @@
-# ServiGo — V5 Final
+# ServiGo V7 — Mapa, agenda y aprobación de técnicos
 
-Aplicación web de servicios locales desarrollada con Django. Conecta clientes con técnicos aprobados, permite solicitar y cotizar trabajos, coordinar citas, conversar durante el servicio, realizar pagos de demostración y consultar comprobantes PDF.
-
-> **Importante:** esta entrega es un entorno académico/de demostración. Las opciones Tarjeta, Yappy y Efectivo locales no procesan dinero real. PayPal usa el entorno Sandbox oficial. El RUC y los datos comerciales impresos en la factura son ficticios; el PDF indica expresamente que no es una factura fiscal.
-
-## Novedades de V5
-
-- Checkout reorganizado para mostrar resumen, importe y referencia antes de confirmar.
-- Tarjeta demo: formulario con titular, número, vencimiento y CVV. Los campos se validan en el servidor y **no se almacenan**. Utiliza exclusivamente datos de prueba; nunca introduzcas una tarjeta real en este formulario.
-- Efectivo: aviso visible y confirmación obligatoria indicando que el técnico no lleva más de B/. 50.00 en cambio.
-- Premium de $6 y $11 por 30 días: solo PayPal Sandbox, tarjeta demo y Yappy demo. El efectivo está bloqueado tanto en la interfaz como en el servidor.
-- Identidad visual renovada con isotipo ServiGo (S + herramienta) en el checkout, Premium y facturas.
-- Mapa interactivo con pines Leaflet/OpenStreetMap para técnicos aprobados que tengan latitud y longitud registradas. Los pines representan ubicaciones aproximadas, no seguimiento en tiempo real.
-- Facturas PDF con imagen de marca, folio, fecha, cliente, detalle, referencia, dirección comercial de Ciudad de David, Chiriquí, Panamá, y RUC claramente marcado como ficticio.
-- Desarrollo local por HTTP normal (`http://127.0.0.1:8000/`). Las llamadas de servidor a PayPal continúan usando HTTPS. No se utiliza certificado autofirmado local.
-- Dependencias declaradas en `requirements.txt`; configuración de ejemplo en `.env.example`.
-
-## Funcionalidades incluidas
-
-### Cuentas y técnicos
-- Registro, inicio/cierre de sesión, perfil, foto, teléfono, dirección y cambio de contraseña.
-- Solicitud de cuenta técnica con documentos y revisión administrativa.
-- Estados de revisión y retroalimentación para correcciones.
-- Categorías y perfiles públicos de técnicos aprobados.
-- Coordenadas para mostrar ubicaciones aproximadas en el mapa.
-
-### Servicios y agenda
-- Catálogo con búsqueda y filtros.
-- Solicitudes con descripción, dirección, fecha preferida y adjuntos.
-- Cotizaciones de técnicos aprobados y aceptación por el cliente.
-- Estados del servicio, agenda/disponibilidad, cancelaciones e historial.
-- Reseñas y calificaciones después de completar el trabajo.
-
-### Comunidad y comunicación
-- Publicaciones, preguntas, consejos, respuestas, votos y moderación.
-- Chat privado cliente–técnico asociado a la solicitud y disponible durante el ciclo activo del servicio.
-- Centro de soporte con tickets y preguntas frecuentes.
-- Notificaciones asociadas a eventos del servicio y pagos.
-
-### Operación, pagos y facturación
-- Panel de indicadores y administración con permisos según roles.
-- Pagos locales simulados para tarjeta, Yappy y efectivo.
-- Integración PayPal Sandbox mediante API REST (OAuth 2.0, Orders v2 y captura en servidor).
-- Suscripciones Premium de 30 días por $6 y $11.
-- Facturas PDF generadas al solicitarlas; no se guarda un PDF estático.
+Plataforma web de servicios técnicos y domésticos desarrollada con Django 5.2 y Tailwind CSS. Esta entrega consolida los módulos anteriores y las mejoras de experiencia, soporte y administración solicitadas para la versión final.
 
 ## Requisitos
 
-- Windows 10/11 (instrucciones PowerShell incluidas).
-- Python 3.12 recomendado.
-- pip.
-- Conexión a Internet para Tailwind CDN, mapa Leaflet/OpenStreetMap y PayPal Sandbox.
-
-Dependencias Python: Django 5.2, Pillow, ReportLab, Requests, python-dotenv y django-extensions. Las versiones están declaradas en `requirements.txt`.
+- Python 3.11 o superior (recomendado 3.12).
+- pip y entorno virtual.
+- Conexión a Internet para Tailwind CDN, Leaflet y mosaicos OpenStreetMap.
+- Certificado TLS local `cert.crt` y llave `cert.key` incluidos para desarrollo. El certificado local puede generar una advertencia hasta que se instale como certificado de confianza en Windows.
+- Credenciales PayPal Developer Sandbox propias para probar pagos reales de sandbox.
 
 ## Instalación en Windows (PowerShell)
 
-Abre PowerShell dentro de la carpeta que contiene `manage.py` y ejecuta:
-
 ```powershell
+cd AppServiGo
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
+pip install -r requirements.txt
 ```
 
-Si PowerShell bloquea la activación del entorno, ejecuta solo para esa ventana:
+El archivo `.env` se entrega sin secretos. Configura como mínimo:
 
-```powershell
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-.\.venv\Scripts\Activate.ps1
-```
-
-## Configuración de `.env`
-
-Copia `.env.example` con el nombre `.env` en la misma carpeta que `manage.py`. Completa las variables:
-
-```env
-DJANGO_SECRET_KEY=una-clave-larga-y-aleatoria
+```dotenv
+DJANGO_SECRET_KEY=pon-aqui-una-clave-larga-y-aleatoria
 DJANGO_DEBUG=1
-DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1
-
+DJANGO_ALLOWED_HOSTS=127.0.0.1,localhost
+SERVIGO_HTTPS_ONLY=1
+CSRF_TRUSTED_ORIGINS=https://127.0.0.1:8000,https://localhost:8000
 PAYPAL_MODE=sandbox
 PAYPAL_CLIENT_ID=TU_CLIENT_ID_SANDBOX
 PAYPAL_CLIENT_SECRET=TU_CLIENT_SECRET_SANDBOX
-PAYPAL_RETURN_BASE_URL=
+PAYPAL_RETURN_BASE_URL=https://127.0.0.1:8000
 ```
 
-Las credenciales se obtienen en el panel de desarrolladores de PayPal, dentro de la aplicación Sandbox. No compartas `PAYPAL_CLIENT_SECRET`, no lo publiques en Git y no lo envíes por chat. Si alguna credencial real o Sandbox se compartió en un ZIP, repositorio o conversación, revócala y genera otra desde PayPal.
+No publiques `.env`, `cert.key` ni secretos en GitHub. Para producción configura un certificado TLS válido, `DJANGO_DEBUG=0`, `ALLOWED_HOSTS`, HTTPS y un servidor WSGI/ASGI de producción.
 
-`PAYPAL_RETURN_BASE_URL` se deja vacío para que Django construya el retorno desde la dirección local utilizada. Para desarrollo, utiliza `http://127.0.0.1:8000/`. PayPal utiliza HTTPS en sus propios endpoints y checkout; eso no obliga a servir el sitio Django local mediante HTTPS.
-
-## Base de datos y migraciones
-
-La entrega conserva `db.sqlite3`, las migraciones existentes y la carpeta `media/` del ZIP de origen. Antes de actualizar un proyecto que ya contiene datos, realiza una copia de seguridad de `db.sqlite3` y `media/`.
-
-Ejecuta:
+## Base de datos y arranque HTTPS
 
 ```powershell
-python manage.py check
 python manage.py migrate
+python manage.py check
+python manage.py runserver_plus 127.0.0.1:8000 --cert-file cert.crt --key-file cert.key
 ```
 
-No borres la base de datos ni las migraciones para actualizar la aplicación. Si Django informa de una migración pendiente, revisa el estado antes de modificar nada:
+También puedes ejecutar `INICIAR_SERVIGO_HTTP_HTTPS.bat`. **No uses `python manage.py runserver`**: el servidor integrado de Django habla HTTP, no TLS. La app redirige HTTP a HTTPS por defecto (`SERVIGO_HTTPS_ONLY=1`). Si Chrome/Edge muestra advertencia de certificado, es porque el certificado de desarrollo es autofirmado; no es un certificado público de confianza. Para eliminarla instala un certificado local de confianza (por ejemplo, generado con mkcert) o usa un dominio con certificado válido.
+
+Abre `https://127.0.0.1:8000/`.
+
+## Funcionalidades principales
+
+- Registro, perfiles, roles de usuario/técnico/administrador/desarrollador y autenticación.
+- Catálogo de servicios, solicitudes, cotizaciones, citas, disponibilidad y reseñas. Los técnicos pueden seleccionar varios días de la semana para una misma franja horaria.
+- Equipos del cliente, listas de verificación, garantías, reclamos y centro de ayuda.
+- Premium Esencial y Premium Plus, cancelación de suscripción y pagos simulados.
+- PayPal Orders API en Sandbox: el navegador pasa al checkout oficial de PayPal; tarjeta/Yappy locales son demostraciones, no capturan dinero.
+- Facturas PDF de servicios y suscripciones con folio, datos del cliente, concepto, importe, totales y notas. Datos comerciales/fiscales de demostración; no son comprobantes fiscales autorizados.
+- Preferencias de tema, accesibilidad, notificaciones, privacidad, contacto y método de pago predeterminado. Solo se guarda la preferencia de método, nunca número de tarjeta ni CVV.
+- Mapa interactivo Leaflet con marcadores y tarjetas de técnicos aprobados. Utiliza mosaicos públicos de OpenStreetMap y Carto como alternativa; no requiere Google Maps, API Key ni cuenta de facturación. Los proveedores de mosaicos gratuitos tienen políticas de uso y límites razonables, por lo que no se debe usar su servicio público para tráfico masivo. Las ubicaciones sin coordenadas o fuera del área de demostración se ubican de forma ficticia en David y alrededores, Chiriquí; no es geolocalización en tiempo real.
+- Los perfiles públicos y tarjetas del mapa muestran fotografía ilustrativa externa según la especialidad (plomería, HVAC o electricidad). Requieren conexión a Internet y pueden depender de la disponibilidad del sitio que aloja la imagen.
+- Soporte con número de ticket automático, adjuntos de imagen de hasta 20 MB, respuestas por turnos entre cliente y asesor y cierre después de 72 horas sin actividad.
+- Panel interno de operaciones para solicitudes de técnicos y tickets. Antes de aprobar una postulación, el administrador debe asignar una categoría activa; el sistema actualiza el estado del perfil y el rol del usuario. Solo el superusuario puede designar administradores; los roles superiores no se pueden degradar desde esta interfaz.
+- Menús desplegables exclusivos: al abrir uno se cierra el anterior; Escape, clic fuera o selección de enlace también los cierra.
+
+## Soporte y cierre automático
+
+El cierre por inactividad se aplica al abrir el ticket y puede automatizarse con el comando:
 
 ```powershell
-python manage.py showmigrations
+python manage.py close_stale_tickets
 ```
 
-## Datos de demostración (opcional)
+En un servidor real programa ese comando cada hora mediante el Programador de tareas de Windows o cron. Se cierra el ticket si lleva 72 horas sin actividad.
 
-Si deseas crear los registros de ejemplo incluidos por los comandos de la aplicación:
+## Datos de demostración
+
+El proyecto conserva su `db.sqlite3` y `media/` existentes. Para crear o completar técnicos ficticios de demostración sin duplicar perfiles usa:
 
 ```powershell
-python manage.py seed_community
 python manage.py seed_stage4
 ```
 
-Los comandos son opcionales y deben ejecutarse solo si quieres datos de demostración en esa base. Revisa el propio comando y las cuentas que crea antes de ejecutarlo en una base que ya utilizas.
+Revisa los usuarios de prueba existentes en la base de datos; cambia sus contraseñas antes de publicar o presentar el sistema. No se crean usuarios con contraseñas universales en esta entrega.
 
-## Ejecutar la aplicación
-
-```powershell
-python manage.py runserver
-```
-
-Abre exactamente esta dirección (con `http`, no `https`):
-
-- Inicio: http://127.0.0.1:8000/
-- Catálogo: http://127.0.0.1:8000/catalog/
-- Comunidad: http://127.0.0.1:8000/comunidad/
-- Solicitudes: http://127.0.0.1:8000/solicitudes/
-- Premium: http://127.0.0.1:8000/etapa4/premium/
-- Mapa: http://127.0.0.1:8000/etapa4/mapa-tecnicos/
-- Administración: http://127.0.0.1:8000/admin/
-
-Para crear un administrador nuevo:
+## Pruebas y comprobaciones
 
 ```powershell
-python manage.py createsuperuser
+python manage.py check
+python manage.py showmigrations
+python manage.py test
 ```
 
-## Registrar coordenadas para el mapa
+Prueba manualmente: abrir ticket, responder como admin, contestar como cliente, adjuntar una imagen menor de 20 MB, ejecutar `close_stale_tickets`; aprobar una postulación desde Operaciones; asignar admin con la cuenta superusuario; comprobar marcadores del mapa; cancelar Premium; generar factura de servicio y de suscripción; probar PayPal Sandbox con credenciales Sandbox válidas.
 
-El mapa dibuja un pin por cada técnico que esté aprobado y tenga latitud y longitud dentro del territorio panameño. Si un técnico no tiene coordenadas, no se inventa una ubicación. El administrador puede registrar coordenadas aproximadas en el perfil del técnico desde el panel de administración. No se expone la dirección residencial ni se presenta como ubicación GPS en tiempo real.
+## Estructura y dependencias
 
-## Pagos: alcance y funcionamiento
+Cada aplicación Django conserva sus modelos, vistas, URLs y migraciones. `requirements.txt` es el único manifiesto de dependencias. La base de datos y archivos de usuario se incluyen en el ZIP de trabajo para conservar el estado de demostración; respáldalos antes de reemplazar el proyecto.
 
-- **PayPal Sandbox:** inicia una orden en la API oficial de PayPal, redirige al checkout alojado por PayPal y confirma/captura la orden en el servidor. Usa cuentas Sandbox de comprador para probar.
-- **Tarjeta local:** formulario demostrativo. No es una pasarela bancaria y no cobra. No introduzcas datos reales; los campos no se guardan.
-- **Yappy local:** identificador de prueba, sin débito real.
-- **Efectivo:** se registra como demostración y exige aceptar el aviso de cambio máximo de B/. 50.00.
-- **Premium:** efectivo no disponible. PayPal Sandbox, tarjeta demo y Yappy demo.
+## Privacidad y límites
 
-Para una operación real con tarjeta se requiere contratar/configurar un proveedor de pagos que tokenice y procese los datos de forma certificada. No se deben manejar números reales de tarjeta o CVV en una aplicación de demostración.
+Los datos de técnicos mostrados en el mapa son aproximados. Los datos de tarjeta no se almacenan. Los pagos Yappy/tarjeta son simulaciones; PayPal Sandbox es el único flujo que redirige a un proveedor externo. Los documentos de factura incluyen datos ficticios y no deben usarse como factura fiscal.
 
-## Facturas
 
-Los PDF se generan al momento de la descarga. Incluyen identidad visual ServiGo, dirección comercial de demostración en Ciudad de David, Chiriquí, Panamá, y un RUC ficticio. No son documentos fiscales ni sustituyen una factura autorizada por la autoridad tributaria.
+## Actualización V8 — mapa, categorías, solicitudes y estabilidad
 
-## Producción
+- Se corrigió la referencia accidental a `target_status` dentro de `accept_quotation`; la lista técnica se inicializa al comenzar el trabajo.
+- Al solicitar un servicio desde el perfil de un técnico, el selector muestra únicamente tipos de servicio de la categoría de ese profesional. El cliente elige reparación, mantenimiento, instalación o el tipo configurado, no vuelve a seleccionar la categoría.
+- Se consolidan las categorías `Electricista` y `Electricidad` mediante la migración `catalog.0002_consolidate_electricity_category`; se conservan los servicios y los perfiles vinculados. El tipo de servicio legado `electricista` pasa a llamarse `Instalación eléctrica`.
+- El mapa usa Leaflet + OpenStreetMap, con Carto como alternativa de mosaicos. No se solicita ni se utiliza `GOOGLE_MAPS_API_KEY`; los pines muestran los técnicos aprobados y abren su perfil público. No hay cargos de Google Maps. OpenStreetMap/Carto ofrecen acceso público sin clave para uso moderado, sujeto a sus políticas y límites de servicio.
+- El panel administrativo incluye accesos directos a postulaciones, servicios, soporte y mapa.
+- El chat privado del servicio se muestra como acción destacada para cliente y técnico cuando el servicio está aceptado, programado o en ejecución. Se conserva el control de permisos y cierre por estado.
 
-No publiques el servidor de desarrollo. En producción configura `DJANGO_DEBUG=0`, `DJANGO_ALLOWED_HOSTS` con tu dominio, una `DJANGO_SECRET_KEY` privada, HTTPS válido, cookies seguras, servidor WSGI/ASGI, base de datos y almacenamiento adecuados. Configura `PAYPAL_MODE=live` únicamente con credenciales Live cuando exista un despliegue real y revisado. No uses el servidor `runserver` como servidor público.
+Después de reemplazar los archivos, ejecuta `python manage.py migrate` para aplicar la consolidación de categorías. No borres `db.sqlite3` ni la carpeta `media`.
+
+
+## Actualización visual y mapa sin Google Maps
+
+- Se reemplazó el mapa incrustado/Google Maps por Leaflet con mosaicos de OpenStreetMap y alternativa Carto, manteniendo los marcadores enlazados a los perfiles de técnicos aprobados.
+- El mapa no necesita claves API ni configuración de facturación. Los mosaicos públicos gratuitos están sujetos a sus políticas de uso; para despliegues con tráfico alto se debe contratar o alojar un proveedor de mosaicos, sin que eso sea necesario para probar esta aplicación.
+- Se rediseñó el chat de servicio con burbujas, mensajes alineados por emisor, hora, adjuntos y desplazamiento automático al último mensaje, manteniendo permisos y cierre existentes.
+- Se actualizaron el centro de atención al cliente y la vista de tickets con estilos compatibles con los temas claro y oscuro, conservando creación de tickets, respuestas, adjuntos, preguntas frecuentes y cierre automático.

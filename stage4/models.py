@@ -17,6 +17,7 @@ class UserPreferences(models.Model):
     service_reminders = models.BooleanField(default=True)
     hide_phone_from_public = models.BooleanField(default=True)
     preferred_contact = models.CharField(max_length=12, choices=[("CHAT", "Chat de ServiGo"), ("EMAIL", "Correo"), ("PHONE", "Teléfono")], default="CHAT")
+    preferred_payment_method = models.CharField(max_length=10, choices=[("PAYPAL", "PayPal"), ("CARD", "Tarjeta"), ("YAPPY", "Yappy"), ("CASH", "Efectivo")], default="PAYPAL")
     language = models.CharField(max_length=8, default="es")
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -97,11 +98,13 @@ class SupportTicket(models.Model):
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.OPEN)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
 
 class SupportMessage(models.Model):
     ticket = models.ForeignKey(SupportTicket, on_delete=models.CASCADE, related_name="messages")
     sender = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     body = models.TextField(max_length=3000)
+    attachment = models.FileField(upload_to="support_evidence/%Y/%m/", blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
     class Meta:
         ordering = ["created_at"]

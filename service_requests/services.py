@@ -133,13 +133,6 @@ def accept_quotation(*, quotation, requester):
     quotation.status = Quotation.Status.ACEPTADA
     quotation.save(update_fields=["status", "updated_at"])
     request_obj.quotations.exclude(pk=quotation.pk).update(status=Quotation.Status.RECHAZADA)
-    if target_status == ServiceRequest.Status.EN_EJECUCION:
-        from fieldservice.models import ChecklistTemplate, WorkChecklist, WorkChecklistItem
-        template = ChecklistTemplate.objects.filter(service_type=request_obj.service_type, active=True).prefetch_related('tasks').first()
-        if template:
-            checklist, created = WorkChecklist.objects.get_or_create(service_request=request_obj, defaults={'template': template})
-            if created:
-                WorkChecklistItem.objects.bulk_create([WorkChecklistItem(checklist=checklist, title=task.title, description=task.description, required=task.required, order=task.order) for task in template.tasks.all()])
     previous = request_obj.status
     request_obj.assigned_technician = quotation.technician
     request_obj.status = ServiceRequest.Status.ACEPTADA
@@ -195,6 +188,19 @@ def transition_request(*, request_obj, actor, target_status, cancellation_reason
             raise ValidationError("La transición solicitada no está permitida desde el estado actual.")
         if target_status == ServiceRequest.Status.EN_EJECUCION and not Appointment.objects.filter(service_request=request_obj, status__in=[Appointment.Status.PROGRAMADA, Appointment.Status.CONFIRMADA]).exists():
             raise ValidationError("Primero debe existir una cita programada o confirmada.")
+        if target_status == ServiceRequest.Status.EN_EJECUCION:
+            from fieldservice.models import ChecklistTemplate, WorkChecklist, WorkChecklistItem
+            template = ChecklistTemplate.objects.filter(service_type=request_obj.service_type, active=True).prefetch_related("tasks").first()
+            if template:
+                checklist, created = WorkChecklist.objects.get_or_create(
+                    service_request=request_obj, defaults={"template": template}
+                )
+                if created:
+                    WorkChecklistItem.objects.bulk_create([
+                        WorkChecklistItem(checklist=checklist, title=task.title,
+                            description=task.description, required=task.required, order=task.order)
+                        for task in template.tasks.all()
+                    ])
         if target_status == ServiceRequest.Status.COMPLETADA:
             from fieldservice.models import ChecklistTemplate, WorkChecklist, WorkChecklistItem
             template = ChecklistTemplate.objects.filter(service_type=request_obj.service_type, active=True).prefetch_related('tasks').first()

@@ -34,6 +34,12 @@ class ServiceRequestForm(forms.ModelForm):
         initial_service = kwargs.pop("initial_service", None)
         super().__init__(*args, **kwargs)
         self.fields["service_type"].queryset = ServiceType.objects.filter(active=True, category__active=True).select_related("category")
+        if initial_technician and getattr(initial_technician, "technician_profile", None):
+            # Una vez elegido el profesional, solo se muestran tipos de trabajo
+            # que ofrece su categoría; el cliente no vuelve a elegir categoría.
+            self.fields["service_type"].queryset = self.fields["service_type"].queryset.filter(
+                category_id=initial_technician.technician_profile.category_id
+            )
         profiles = TechnicianProfile.objects.filter(
             status=TechnicianProfile.Status.APROBADO,
             category__active=True,
