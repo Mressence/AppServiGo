@@ -21,11 +21,12 @@
 .sg-ticket-compose textarea,.sg-ticket-compose input[type=file]{width:100%;padding:.75rem;border:1px solid var(--sg-border);border-radius:12px;background:var(--sg-surface-soft);color:var(--sg-text)}
 .sg-ticket-submit{margin-top:1rem;padding:.75rem 1.1rem;border:0;border-radius:12px;background:var(--sg-primary);color:var(--sg-primary-text);font-weight:850;cursor:pointer}
 .sg-ticket-notice{padding:1rem;border-radius:14px;background:var(--sg-surface-soft);color:var(--sg-text-secondary)}
+.sg-ticket-countdown{display:flex;align-items:center;gap:.8rem;flex-wrap:wrap;margin-top:.9rem;padding:.85rem 1rem;border:1px solid color-mix(in srgb,var(--sg-primary) 24%,var(--sg-border));border-radius:14px;background:var(--sg-primary-soft);color:var(--sg-text)}.sg-ticket-countdown strong{color:var(--sg-primary);font-variant-numeric:tabular-nums;font-size:1.05rem}.sg-ticket-countdown small{color:var(--sg-text-secondary)}
 @media(max-width:560px){.sg-ticket-message{max-width:96%}}
 </style>
 <section class="sg-ticket-page">
 <a href="{% url 'stage4:support' %}" class="sg-ticket-back">← Centro de ayuda</a>
-<header class="sg-ticket-head"><p class="eyebrow">Atención al cliente · Ticket #{{ ticket.pk }}</p><h1>{{ ticket.subject }}</h1><p>{{ ticket.get_status_display }} · Creado {{ ticket.created_at|date:"d/m/Y H:i" }}</p><p>El ticket se cierra automáticamente tras 3 días sin actividad.</p></header>
+<header class="sg-ticket-head"><p class="eyebrow">Atención al cliente · Ticket #{{ ticket.pk }}</p><h1>{{ ticket.subject }}</h1><p>{{ ticket.get_status_display }} · Creado {{ ticket.created_at|date:"d/m/Y H:i" }}</p><p>El ticket se cierra automáticamente tras 72 horas sin actividad.</p>{% if ticket.status != 'CLOSED' %}<div class="sg-ticket-countdown" data-deadline="{{ close_deadline_iso }}"><span aria-hidden="true">⏳</span><div><small>Tiempo restante para el cierre automático</small><br><strong id="ticket-countdown">Calculando…</strong></div></div>{% endif %}</header>
 <div class="sg-ticket-thread">
 {% for m in thread %}
 <article class="sg-ticket-message {% if m.sender_id == ticket.user_id %}mine{% else %}staff{% endif %}">
@@ -45,4 +46,25 @@
 {% elif ticket.status == 'CLOSED' %}<p class="sg-ticket-notice">🔒 Este ticket está cerrado. Abre uno nuevo si necesitas más ayuda.</p>
 {% else %}<p class="sg-ticket-notice">Tu mensaje está en espera de respuesta del equipo de soporte. Podrás responder cuando el asesor conteste.</p>{% endif %}
 </section>
+<script>
+(() => {
+  const box = document.querySelector("[data-deadline]");
+  const output = document.getElementById("ticket-countdown");
+  if (!box || !output) return;
+  const deadline = new Date(box.dataset.deadline).getTime();
+  const render = () => {
+    const ms = deadline - Date.now();
+    if (!Number.isFinite(deadline)) { output.textContent = "No disponible"; return; }
+    if (ms <= 0) { output.textContent = "Cierre pendiente de actualización"; return; }
+    const total = Math.floor(ms / 1000);
+    const days = Math.floor(total / 86400);
+    const hours = Math.floor((total % 86400) / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+    const seconds = total % 60;
+    output.textContent = `${days} d ${String(hours).padStart(2,"0")} h ${String(minutes).padStart(2,"0")} min ${String(seconds).padStart(2,"0")} s`;
+  };
+  render();
+  window.setInterval(render, 1000);
+})();
+</script>
 {% endblock %}

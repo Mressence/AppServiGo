@@ -348,7 +348,14 @@ def support_ticket(request, pk):
             for recipient in recipients:
                 notify(recipient, "Actualización de soporte", f"Ticket #{ticket.pk} recibió una respuesta.", "GENERAL", f"/cuenta/soporte/{ticket.pk}/")
         return redirect("stage4:support_ticket", pk=pk)
-    return render(request, "stage4/support_ticket.html", {"ticket": ticket, "thread": ticket.messages.select_related("sender"), "can_reply": ticket.status != "CLOSED" and (staff_or_admin(request.user) or (last_staff_reply and last_message and last_message.sender_id == last_staff_reply.sender_id))})
+    close_reference = last_message.created_at if last_message else ticket.updated_at
+    close_deadline = close_reference + timedelta(days=3)
+    return render(request, "stage4/support_ticket.html", {
+        "ticket": ticket,
+        "thread": ticket.messages.select_related("sender"),
+        "close_deadline_iso": close_deadline.isoformat(),
+        "can_reply": ticket.status != "CLOSED" and (staff_or_admin(request.user) or (last_staff_reply and last_message and last_message.sender_id == last_staff_reply.sender_id)),
+    })
 
 @login_required
 def admin_operations(request):
@@ -396,25 +403,45 @@ def admin_operations(request):
 
 @login_required
 def technician_map(request):
-    qs=list(TechnicianProfile.objects.filter(status="APROBADO", user__is_active=True).filter(Q(category__active=True) | Q(category__isnull=True)).select_related("user","category").order_by("user__first_name","user__username"))
-    # Coordenadas ficticias de demostración distribuidas en David y corregimientos cercanos (Chiriquí).
-    demo_points=[(8.4270,-82.4300),(8.4380,-82.4240),(8.4160,-82.4380),(8.4480,-82.4450),(8.4050,-82.4100),(8.4620,-82.4200),(8.3900,-82.4550),(8.4750,-82.4380),(8.4300,-82.4700),(8.4000,-82.3900)]
-    markers=[]
-    for index,t in enumerate(qs):
-        lat=float(t.latitude) if t.latitude is not None else demo_points[index % len(demo_points)][0]
-        lng=float(t.longitude) if t.longitude is not None else demo_points[index % len(demo_points)][1]
-        if not (8.30 <= lat <= 8.60 and -82.60 <= lng <= -82.30):
-            lat,lng=demo_points[index % len(demo_points)]
-        specialty=str(t.category or t.professional_title).lower()
-        photo=("https://cloudinary-proxy.troy8825.workers.dev/dgjv2owk8-ressh.cloudinary.com/dgjv2owk8/image/upload/f_auto/cryolayer/cdn-prod-proxied/663a5c1cc93f6c46570b777e/68ecb384c298400068a33666_how-to-start-plumbing-career-without-experience-2025-p-2000.jpg" if "plom" in specialty else
-               "https://243478440.fs1.hubspotusercontent-na1.net/hubfs/243478440/AI-Generated%20Media/Images/women%20in%20HVAC.png" if "aire" in specialty or "hvac" in specialty else
-               "https://svbdjcklulrkpebwcdqn.supabase.co/storage/v1/object/public/instafix/prophoto/electricial_work_in_bangalore.webp")
-        markers.append({"lat":lat,"lng":lng,"name":t.user.get_full_name() or t.user.username,
-            "specialty":str(t.category or t.professional_title),"photo":photo,"url":reverse("technicians:public_profile",args=[t.pk])})
+    qs = list(
+        TechnicianProfile.objects.filter(status=TechnicianProfile.Status.APROBADO, user__is_active=True)
+        .filter(Q(category__active=True) | Q(category__isnull=True))
+        .select_related("user", "category")
+        .annotate(
+            completed_count=Count("user__assigned_service_requests", filter=Q(user__assigned_service_requests__status=ServiceRequest.Status.COMPLETADA), distinct=True),
+            average_rating=Avg("user__received_technician_reviews__rating", distinct=True),
+        )
+        .order_by("user__first_name", "user__username")
+    )
+    # Coordenadas de respaldo SOLO para perfiles de demostración sin GPS guardado.
+    # Nunca se sobrescriben coordenadas válidas que haya registrado el técnico.
+    demo_points = [
+        (8.4270, -82.4300), (8.4380, -82.4240), (8.4160, -82.4380),
+        (8.4480, -82.4450), (8.4050, -82.4100), (8.4620, -82.4200),
+        (8.3900, -82.4550), (8.4750, -82.4380), (8.4300, -82.4700),
+        (8.4000, -82.3900), (8.4550, -82.4000), (8.4120, -82.4650),
+        (8.4450, -82.4800), (8.3850, -82.4200), (8.4700, -82.4600),
+    ]
+    markers = []
+    for index, technician in enumerate(qs):
+        has_saved_location = technician.latitude is not None and technician.longitude is not None
+        lat = float(technician.latitude) if has_saved_location else demo_points[index % len(demo_points)][0]
+        lng = float(technician.longitude) if has_saved_location else demo_points[index % len(demo_points)][1]
+        if not (-90 <= lat <= 90 and -180 <= lng <= 180):
+            lat, lng = demo_points[index % len(demo_points)]
+            has_saved_location = False
+        specialty = str(technician.category or technician.professional_title)
+        markers.append({
+            "id": technician.pk, "lat": lat, "lng": lng,
+            "name": technician.user.get_full_name() or technician.user.username,
+            "specialty": specialty,
+            "location_type": "Registrada" if has_saved_location else "Ubicación aproximada de demostración",
+            "url": reverse("technicians:public_profile", args=[technician.pk]),
+        })
     import json
-    return render(request,"stage4/map.html",{
-        "technicians": qs,
-        "markers_json": json.dumps(markers, ensure_ascii=False),
+    return render(request, "stage4/map.html", {
+        "technicians": qs, "markers_json": json.dumps(markers, ensure_ascii=False),
+        "map_marker_count": len(markers),
     })
 
 @login_required
